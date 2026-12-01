@@ -163,11 +163,7 @@ components:
             type: object
             properties:
                 stepType:
-                    enum:
-                        - UNKNOWN
-                        - RELATION
-                        - INTERSECTION
-                    type: string
+                    type: integer
                     format: enum
                 tuple:
                     $ref: '#/components/schemas/authzv1.Tuple'
