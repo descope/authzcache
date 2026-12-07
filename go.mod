@@ -4,7 +4,7 @@ go 1.26.11
 
 require (
 	cel.dev/cel-go v0.33.2
-	github.com/descope/backend v0.0.0-20261207140820-8b137e8f7c41
+	github.com/descope/backend v0.0.0-20261207144829-125b9fcab37a
 	github.com/descope/go-sdk v1.43.1
 	github.com/descope/golang-lru v0.5.5-0.20220516120313-0c580df2ac14
 	github.com/descope/protoc-gen-mocker v1.0.1-0.20261130170334-5058d4b1bb80
