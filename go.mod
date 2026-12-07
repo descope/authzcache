@@ -3,7 +3,7 @@ module github.com/descope/authzcache
 go 1.26.11
 
 require (
-	cel.dev/cel-go v0.32.0
+	cel.dev/cel-go v0.33.2
 	github.com/descope/backend v0.0.0-20261207105156-725ed4cb59b3
 	github.com/descope/go-sdk v1.43.1
 	github.com/descope/golang-lru v0.5.5-0.20220516120313-0c580df2ac14
