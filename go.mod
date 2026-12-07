@@ -1,10 +1,10 @@
 module github.com/descope/authzcache
 
-go 1.26.11
+go 1.27.4
 
 require (
 	cel.dev/cel-go v0.33.2
-	github.com/descope/backend v0.0.0-20261207215928-709daabf64be
+	github.com/descope/backend v0.0.0-20261207221130-c44fc13cf494
 	github.com/descope/go-sdk v1.43.1
 	github.com/descope/golang-lru v0.5.5-0.20220516120313-0c580df2ac14
 	github.com/descope/protoc-gen-mocker v1.0.1-0.20261130170334-5058d4b1bb80
