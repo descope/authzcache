@@ -3,12 +3,12 @@ module github.com/descope/authzcache
 go 1.26.11
 
 require (
+	cel.dev/cel-go v0.32.0
 	github.com/descope/backend v0.0.0-20261207050633-463e5c9a2ee4
 	github.com/descope/go-sdk v1.43.1
 	github.com/descope/golang-lru v0.5.5-0.20220516120313-0c580df2ac14
 	github.com/descope/protoc-gen-mocker v1.0.1-0.20261130170334-5058d4b1bb80
 	github.com/descope/protoc-gen-validate v1.6.8
-	github.com/google/cel-go v0.31.0
 	github.com/google/gnostic v0.7.1
 	github.com/google/uuid v1.6.0
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.33.0
@@ -20,7 +20,6 @@ require (
 )
 
 require (
-	cel.dev/cel-go v0.32.0 // indirect
 	cel.dev/expr v0.25.3 // indirect
 	filippo.io/mldsa v1.0.0 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect
