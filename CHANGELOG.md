@@ -1,5 +1,42 @@
 # Changelog
 
+## [1.3.0](https://github.com/descope/authzcache/compare/v1.2.4...v1.3.0) (2026-12-11)
+
+
+### Features
+
+* **metrics:** report cache sizes + expose metrics in logs ([#908](https://github.com/descope/authzcache/issues/908)) ([c90bddb](https://github.com/descope/authzcache/commit/c90bddb8959eaab2b30f0b8ac24b2d4fc6457142))
+* **metrics:** serve Prometheus metrics on a separate port, off by default ([#1010](https://github.com/descope/authzcache/issues/1010)) ([ce8351f](https://github.com/descope/authzcache/commit/ce8351f7220c1e1baaf44853331022e690a7a675))
+
+
+### Bug Fixes
+
+* **deps:** update github.com/descope dependendies ([#1019](https://github.com/descope/authzcache/issues/1019)) ([b64f881](https://github.com/descope/authzcache/commit/b64f881a830e994dbd545a6a950fd0a9d00a3b2b))
+* **deps:** update github.com/descope/backend digest to 01beb0a ([#1033](https://github.com/descope/authzcache/issues/1033)) ([f9e6e76](https://github.com/descope/authzcache/commit/f9e6e761b382a65621efe61af2c53d70aacaeacf))
+* **deps:** update github.com/descope/backend digest to 125b9fc ([#1030](https://github.com/descope/authzcache/issues/1030)) ([2674e7a](https://github.com/descope/authzcache/commit/2674e7aadf8259ad7c59ca20cc5a4047de3aa9dc))
+* **deps:** update github.com/descope/backend digest to 6ba1b4a ([#1028](https://github.com/descope/authzcache/issues/1028)) ([cb4faca](https://github.com/descope/authzcache/commit/cb4faca1238c2792fd8f1bbc166dea934099c69a))
+* **deps:** update github.com/descope/backend digest to 709daab ([#1036](https://github.com/descope/authzcache/issues/1036)) ([7f8368c](https://github.com/descope/authzcache/commit/7f8368c2a7ad86b762076f60d840434e08b0da47))
+* **deps:** update github.com/descope/backend digest to 725ed4c ([#1025](https://github.com/descope/authzcache/issues/1025)) ([dd8a257](https://github.com/descope/authzcache/commit/dd8a257c8732fd6c1278f6332987ddfdfdd444d7))
+* **deps:** update github.com/descope/backend digest to 76d9a87 ([#1026](https://github.com/descope/authzcache/issues/1026)) ([716e8c1](https://github.com/descope/authzcache/commit/716e8c17165bf6f8c0ba7aff5d4685c51584f7aa))
+* **deps:** update github.com/descope/backend digest to 7bbca7b ([#1032](https://github.com/descope/authzcache/issues/1032)) ([edb86dd](https://github.com/descope/authzcache/commit/edb86dd13022645643bb68c02c089e0cef6ab220))
+* **deps:** update github.com/descope/backend digest to 8b137e8 ([#1029](https://github.com/descope/authzcache/issues/1029)) ([7136749](https://github.com/descope/authzcache/commit/7136749c03eb07250af4552581f0275c4a86cbbf))
+* **deps:** update github.com/descope/backend digest to 92064af ([#1004](https://github.com/descope/authzcache/issues/1004)) ([5633f35](https://github.com/descope/authzcache/commit/5633f359f0a712209f8cdd8334d20437aa8e9bc9))
+* **deps:** update github.com/descope/backend digest to a0ab168 ([#1034](https://github.com/descope/authzcache/issues/1034)) ([c238a6c](https://github.com/descope/authzcache/commit/c238a6c624f8336e8047b3c818d641c04eed722c))
+* **deps:** update github.com/descope/backend digest to c44fc13 ([#1037](https://github.com/descope/authzcache/issues/1037)) ([2b9d9e5](https://github.com/descope/authzcache/commit/2b9d9e52456d7f07f42e6fc0de6bf21ac4800941))
+* **deps:** update github.com/descope/backend digest to c5ca3c6 ([#1027](https://github.com/descope/authzcache/issues/1027)) ([f98f05f](https://github.com/descope/authzcache/commit/f98f05f6c783ac8eecb28372d0a2ba0a6a10bb7e))
+* **deps:** update github.com/descope/backend digest to cd5520a ([#1035](https://github.com/descope/authzcache/issues/1035)) ([380787c](https://github.com/descope/authzcache/commit/380787cde3ee62b3ee82aa41e5d14ade57f10edf))
+* **deps:** update github.com/descope/backend digest to e18d070 ([#1031](https://github.com/descope/authzcache/issues/1031)) ([fb3aff0](https://github.com/descope/authzcache/commit/fb3aff0f3055c5e861d2e5d1c4ab3fb6dc320801))
+* **deps:** update github.com/descope/backend digest to f2dd446 ([#1023](https://github.com/descope/authzcache/issues/1023)) ([417f7c4](https://github.com/descope/authzcache/commit/417f7c44fab2d91ab36c056652543fd32d5e182b))
+* **deps:** update module cel.dev/cel-go to v0.33.2 ([#1024](https://github.com/descope/authzcache/issues/1024)) ([6a3ac75](https://github.com/descope/authzcache/commit/6a3ac75c98a55e85e78f9136be5ad902956180fe))
+* **deps:** update module cel.dev/cel-go to v0.33.3 ([#1042](https://github.com/descope/authzcache/issues/1042)) ([01ff3e1](https://github.com/descope/authzcache/commit/01ff3e1cdb32976378bf5d4cdedb864bf3567d86))
+* **deps:** update module cel.dev/cel-go to v0.33.4 ([#1043](https://github.com/descope/authzcache/issues/1043)) ([beb4541](https://github.com/descope/authzcache/commit/beb45415d685ab7cdd3505d4332d20270e6d5815))
+* **deps:** update module github.com/grpc-ecosystem/grpc-gateway/v2 to v2.32.0 ([#999](https://github.com/descope/authzcache/issues/999)) ([34d993c](https://github.com/descope/authzcache/commit/34d993c5bac51982fea5bfa183c0eb77409ed4f0))
+* **deps:** update module github.com/grpc-ecosystem/grpc-gateway/v2 to v2.33.0 ([#1014](https://github.com/descope/authzcache/issues/1014)) ([c603b83](https://github.com/descope/authzcache/commit/c603b8381d7e1dcb92c440f8313588d79947eda7))
+* **deps:** update module github.com/grpc-ecosystem/grpc-gateway/v2 to v2.34.0 ([#1038](https://github.com/descope/authzcache/issues/1038)) ([d78db40](https://github.com/descope/authzcache/commit/d78db40a299d39c8a8e6878ad0994bac489d75c4))
+* **deps:** update module github.com/prometheus/client_golang to v1.25.0 ([#1022](https://github.com/descope/authzcache/issues/1022)) ([c359488](https://github.com/descope/authzcache/commit/c3594883e952072cdf6600c3ce2b96dd0a388386))
+* **deps:** update module google.golang.org/grpc to v1.85.0 ([#1013](https://github.com/descope/authzcache/issues/1013)) ([3835c54](https://github.com/descope/authzcache/commit/3835c54a532e5b2b795dc8815292f54439918c45))
+* **gateway:** forward project ID header after grpc-gateway v2.33.0 ([#1015](https://github.com/descope/authzcache/issues/1015)) ([8256a5d](https://github.com/descope/authzcache/commit/8256a5d69c34e1469addf87ad278e77bef5d8f0e))
+
 ## [1.2.4](https://github.com/descope/authzcache/compare/v1.2.3...v1.2.4) (2026-10-22)
 
 
