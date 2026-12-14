@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"cel.dev/cel-go/cel"
 	edgecel "github.com/descope/authzcache/internal/services/cel"
 	celtypes "github.com/descope/backend/authzservice/pkg/authzservice/cel/descopecel"
 	"github.com/descope/go-sdk/descope"
-	"github.com/google/cel-go/cel"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"

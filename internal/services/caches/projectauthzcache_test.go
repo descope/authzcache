@@ -8,11 +8,11 @@ import (
 	"time"
 	"unsafe"
 
+	"cel.dev/cel-go/cel"
 	"github.com/descope/authzcache/internal/config"
 	celtypes "github.com/descope/backend/authzservice/pkg/authzservice/cel/descopecel"
 	"github.com/descope/go-sdk/descope"
 	lru "github.com/descope/golang-lru"
-	"github.com/google/cel-go/cel"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
