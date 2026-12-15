@@ -106,7 +106,6 @@ func (a *authzCache) Check(ctx context.Context, relations []*descope.FGARelation
 	return a.check(ctx, relations, extraContext, true)
 }
 
-// check skips the Check metric when it filters a lookup's candidates, so the lookup isn't counted twice.
 func (a *authzCache) check(ctx context.Context, relations []*descope.FGARelation, extraContext map[string]any, recordMetric bool) ([]*descope.FGACheck, error) {
 	// nothing to do: never reaches the backend, so don't create a project or record metrics for it
 	if len(relations) == 0 {
