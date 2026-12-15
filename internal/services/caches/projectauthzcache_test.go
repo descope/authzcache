@@ -1403,7 +1403,9 @@ func TestRemotePolling_DoesNotBlockReadsDuringFetch(t *testing.T) {
 	rel := &descope.FGARelation{Resource: "doc1", Target: "u1", Relation: "owner"}
 	cache.UpdateCacheWithChecks(ctx, []*descope.FGACheck{{Allowed: true, Relation: rel, Info: &descope.FGACheckInfo{Direct: true}}})
 	entered, release := make(chan struct{}), make(chan struct{})
+	var fetchStarted time.Time
 	remote.GetModifiedFunc = func(_ context.Context, _ time.Time) (*descope.AuthzModified, error) {
+		fetchStarted = time.Now()
 		close(entered)
 		<-release
 		return &descope.AuthzModified{}, nil
@@ -1428,4 +1430,6 @@ func TestRemotePolling_DoesNotBlockReadsDuringFetch(t *testing.T) {
 	}
 	close(release)
 	<-polled
+	// a later poll time would skip changes made during the fetch
+	assert.False(t, cache.remoteChanges.lastPollTime.After(fetchStarted), "the poll time is taken before the fetch")
 }
