@@ -93,7 +93,7 @@ func TestServeStartsWithHTTPSProxy(t *testing.T) {
 	t.Cleanup(func() { _ = proxy.Close() })
 
 	// net/http reads the proxy env once per process, so the server needs its own process
-	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestServeStartsWithHTTPSProxy$") // #nosec G204 -- test binary
+	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestServeStartsWithHTTPSProxy$") // #nosec G204 G702 -- test binary
 	cmd.Env = append(os.Environ(),
 		childEnv+"=1",
 		"HTTPS_PROXY=http://"+proxy.Addr().String(),
