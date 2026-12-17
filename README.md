@@ -73,7 +73,7 @@ With `AUTHZCACHE_METRICS_ENDPOINT_ENABLED=TRUE`, the metrics are served at `GET 
 The service exposes health check endpoints for container orchestration, on the HTTP port (default: 8189):
 
 - `GET /livez` - Liveness: the process is up and serving
-- `GET /readyz` - Readiness: the server can receive traffic, returns 503 while draining (see below)
+- `GET /readyz` - Readiness: the server can receive traffic
 - `GET /healthz` - General health status
 
 ```bash
@@ -96,8 +96,6 @@ readinessProbe:
     path: /readyz
     port: 8189
 ```
-
-To have `/readyz` return 503 before the server stops, set `GRACEFUL_SHUTDOWN_DRAIN_DELAY` to the number of seconds to keep serving after `SIGTERM` (default: 0, the server closes immediately). Keep it below the pod's `terminationGracePeriodSeconds`.
 
 These endpoints don't verify connectivity to Descope or the management key. To validate those, run an FGA check through the cache after deploying.
 
