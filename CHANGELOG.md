@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/descope/authzcache/compare/v1.3.0...v1.3.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **metrics:** don't count a lookup's candidate filtering as a Check call ([#1017](https://github.com/descope/authzcache/issues/1017)) ([8e0f5da](https://github.com/descope/authzcache/commit/8e0f5dab7ad343ec667c8e373baa30b0ec5c210c))
+
 ## [1.3.0](https://github.com/descope/authzcache/compare/v1.2.4...v1.3.0) (2026-12-15)
 
 
