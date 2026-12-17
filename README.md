@@ -84,19 +84,6 @@ curl http://localhost:8189/readyz
 # {"status":{"draining":"false", "gitSha":"...", "metrices":"UP", "server":"UP", "service":"UP", "state":"OK"}}
 ```
 
-Example Kubernetes probes:
-
-```yaml
-livenessProbe:
-  httpGet:
-    path: /livez
-    port: 8189
-readinessProbe:
-  httpGet:
-    path: /readyz
-    port: 8189
-```
-
 These endpoints don't verify connectivity to Descope or the management key. To validate those, run an FGA check through the cache after deploying.
 
 ## Using From Your Application (Go Example)
