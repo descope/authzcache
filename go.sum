@@ -101,8 +101,8 @@ github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSs
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1 h1:5RVFMOWjMyRy8cARdy79nAmgYw3hK/4HUq48LQ6Wwqo=
 github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1/go.mod h1:ZXNYxsqcloTdSy/rNShjYzMhyjf0LaoftYK0p+A3h40=
-github.com/descope/backend v0.0.0-20261221150345-17a95abd1bf9 h1:siT2edWi5T2NSmlPtP8a4ngSpmMjVu0phwB5HLhrcKc=
-github.com/descope/backend v0.0.0-20261221150345-17a95abd1bf9/go.mod h1:0PTfRxNs7Kncbep2u9hiCG6XJhK/lOs4odBNToa8NDo=
+github.com/descope/backend v0.0.0-20261221154506-fed3fde7c25a h1:w/K0YU1IFTv8J0elzCswXqBXTLsPr+Cn+PE89e33sJw=
+github.com/descope/backend v0.0.0-20261221154506-fed3fde7c25a/go.mod h1:0PTfRxNs7Kncbep2u9hiCG6XJhK/lOs4odBNToa8NDo=
 github.com/descope/go-sdk v1.43.1 h1:LT2SrEyXbaiWJcdIb6v3DeKLhIHhF02qpUNL4QevgHs=
 github.com/descope/go-sdk v1.43.1/go.mod h1:LLrKzJ5R4rq50cfJ9cWUcuiOlMsGkuFA6Ptp+LsdUGA=
 github.com/descope/golang-lru v0.5.5-0.20220516120313-0c580df2ac14 h1:PbCbVsG2ZDPxQkg8WvTZHhOPEwncozXvMjdmFotuljk=
