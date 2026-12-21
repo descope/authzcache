@@ -70,9 +70,21 @@ With `AUTHZCACHE_METRICS_ENDPOINT_ENABLED=TRUE`, the metrics are served at `GET 
 
 ## Health Check
 
-The service exposes health check endpoints for container orchestration:
+The service exposes health check endpoints for container orchestration, on the HTTP port (default: 8189):
 
-- HTTP: `GET http://localhost:8189/healthz`
+- `GET /livez` - Liveness: the process is up and serving
+- `GET /readyz` - Readiness: the server can receive traffic
+- `GET /healthz` - General health status
+
+```bash
+curl http://localhost:8189/livez
+# {"message":"OK"}
+
+curl http://localhost:8189/readyz
+# {"status":{"draining":"false", "gitSha":"...", "metrices":"UP", "server":"UP", "service":"UP", "state":"OK"}}
+```
+
+These endpoints don't verify connectivity to Descope or the management key. To validate those, run an FGA check through the cache after deploying.
 
 ## Using From Your Application (Go Example)
 
