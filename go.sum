@@ -101,10 +101,10 @@ github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSs
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1 h1:5RVFMOWjMyRy8cARdy79nAmgYw3hK/4HUq48LQ6Wwqo=
 github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1/go.mod h1:ZXNYxsqcloTdSy/rNShjYzMhyjf0LaoftYK0p+A3h40=
-github.com/descope/backend v0.0.0-20261222132844-6c16401696d2 h1:IFMRmdV+ECIkL59u/+SD8K5UFNx4iQWC1eS5v5iwIns=
-github.com/descope/backend v0.0.0-20261222132844-6c16401696d2/go.mod h1:0PTfRxNs7Kncbep2u9hiCG6XJhK/lOs4odBNToa8NDo=
-github.com/descope/go-sdk v1.43.1 h1:LT2SrEyXbaiWJcdIb6v3DeKLhIHhF02qpUNL4QevgHs=
-github.com/descope/go-sdk v1.43.1/go.mod h1:LLrKzJ5R4rq50cfJ9cWUcuiOlMsGkuFA6Ptp+LsdUGA=
+github.com/descope/backend v0.0.0-20261222142902-8e2843f0342f h1:TaawEfXvS/AnAfdd6+mDtSaSmdREsllImLkxg0zeLBo=
+github.com/descope/backend v0.0.0-20261222142902-8e2843f0342f/go.mod h1:0PTfRxNs7Kncbep2u9hiCG6XJhK/lOs4odBNToa8NDo=
+github.com/descope/go-sdk v1.44.0 h1:HKPhYLHeRRKpheLhM/Pb3iyJ6O2p+0LDnNz9lvZ0B7s=
+github.com/descope/go-sdk v1.44.0/go.mod h1:LLrKzJ5R4rq50cfJ9cWUcuiOlMsGkuFA6Ptp+LsdUGA=
 github.com/descope/golang-lru v0.5.5-0.20220516120313-0c580df2ac14 h1:PbCbVsG2ZDPxQkg8WvTZHhOPEwncozXvMjdmFotuljk=
 github.com/descope/golang-lru v0.5.5-0.20220516120313-0c580df2ac14/go.mod h1:NXzSaAKXU0dil+cxwRcnqgNPdZR0U571aLLqJaRibBw=
 github.com/descope/protoc-gen-mocker v1.0.1-0.20261208033921-feab882ac6c8 h1:Ez9k+PTpdkTj+fQD9xQ3LD3M+UwGAZefUE0Fa2sBtCE=
