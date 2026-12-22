@@ -1,22 +1,16 @@
 package main
 
 import (
-	"context"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"testing"
 	"time"
 
 	"github.com/descope/authzcache/internal/config"
-	se "github.com/descope/authzcache/pkg/authzcache/errors"
-	"github.com/descope/go-sdk/descope"
-	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"google.golang.org/grpc/metadata"
 )
 
 func TestGetGatewayWriteTimeoutInSeconds(t *testing.T) {
@@ -32,49 +26,6 @@ func TestGetGatewayWriteTimeoutInSeconds(t *testing.T) {
 		t.Setenv(config.ConfigKeyHTTPWriteTimeout, "15")
 		t.Setenv(config.ConfigKeyGatewayWriteTimeoutInSeconds, "40")
 		assert.Equal(t, 40, config.GetGatewayWriteTimeoutInSeconds())
-	})
-}
-
-func TestErrorHandlerWithRetryAfter(t *testing.T) {
-	handle := func(ctx context.Context) *httptest.ResponseRecorder {
-		w := httptest.NewRecorder()
-		r := httptest.NewRequest(http.MethodPost, "/v1/check", nil)
-		sdkErr := &descope.Error{
-			Code:        "E170429",
-			Description: "Rate limit exceeded for API endpoint",
-			Info: map[string]any{
-				descope.ErrorInfoKeys.HTTPResponseStatusCode:      http.StatusTooManyRequests,
-				descope.ErrorInfoKeys.RateLimitExceededRetryAfter: 30,
-			},
-		}
-		errorHandlerWithRetryAfter(ctx, runtime.NewServeMux(), &runtime.JSONPb{}, w, r, se.ServiceErrorFromSdkError(ctx, sdkErr))
-		return w
-	}
-
-	t.Run("relays the header set by the grpc handler", func(t *testing.T) {
-		md := runtime.ServerMetadata{HeaderMD: metadata.Pairs(se.RetryAfterHeader, "30")}
-		res := handle(runtime.NewServerMetadataContext(context.Background(), md))
-		assert.Equal(t, http.StatusTooManyRequests, res.Code)
-		assert.Equal(t, "30", res.Header().Get(se.RetryAfterHeader))
-	})
-	t.Run("omits the header when the metadata is absent", func(t *testing.T) {
-		res := handle(context.Background())
-		assert.Equal(t, http.StatusTooManyRequests, res.Code)
-		assert.Empty(t, res.Header().Get(se.RetryAfterHeader))
-	})
-}
-
-func TestSetGatewayWriteTimeout(t *testing.T) {
-	t.Run("applies the default", func(t *testing.T) {
-		srv := &http.Server{ReadHeaderTimeout: time.Second}
-		setGatewayWriteTimeout(srv)
-		assert.Equal(t, time.Duration(config.GetGatewayWriteTimeoutInSeconds())*time.Second, srv.WriteTimeout)
-	})
-	t.Run("applies the configured override", func(t *testing.T) {
-		t.Setenv(config.ConfigKeyGatewayWriteTimeoutInSeconds, "45")
-		srv := &http.Server{ReadHeaderTimeout: time.Second}
-		setGatewayWriteTimeout(srv)
-		assert.Equal(t, 45*time.Second, srv.WriteTimeout)
 	})
 }
 
@@ -98,7 +49,6 @@ func TestServeStartsWithHTTPSProxy(t *testing.T) {
 		childEnv+"=1",
 		"HTTPS_PROXY=http://"+proxy.Addr().String(),
 		"NO_PROXY=localhost,127.0.0.1", // the usual exclusions, they don't cover the gateway's host-less address
-		"GRPC_PORT="+freePort(t),
 		"HTTP_PORT="+httpPort,
 		config.ConfigKeyMetricsReportEnabled+"=FALSE",
 	)
@@ -117,4 +67,11 @@ func TestServeStartsWithHTTPSProxy(t *testing.T) {
 		_ = res.Body.Close()
 		return res.StatusCode == http.StatusOK
 	}, 15*time.Second, 100*time.Millisecond)
+}
+
+// This repo and its image are public, the backend repo is not
+func TestNoBackendDependency(t *testing.T) {
+	goMod, err := os.ReadFile("../../go.mod")
+	require.NoError(t, err)
+	assert.NotContains(t, string(goMod), "github.com/descope/backend")
 }

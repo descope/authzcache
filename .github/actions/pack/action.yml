@@ -18,8 +18,6 @@ inputs:
   port:
     description: "Port (defaults to .env file)"
     required: false
-  common_repo_path:
-    description: "Relative path to common repo (defaults to vendor/github.com/descope/backend/common)"
   dockerfile:
     description: "Relative path to Dockerfile (defaults to the repo-root standalone ./Dockerfile)"
   action_token:
@@ -58,7 +56,6 @@ runs:
     - name: Setup build args
       id: setup_build_args
       env:
-        COMMON_REPO_PATH: ${{ inputs.common_repo_path && inputs.common_repo_path || 'vendor/github.com/descope/backend/common' }}
         DOCKERFILE_PATH: ${{ inputs.dockerfile && inputs.dockerfile || './Dockerfile' }}
       shell: bash
       run: |
@@ -67,7 +64,6 @@ runs:
         echo build_dir=${{ inputs.build_dir && inputs.build_dir || '${BUILD_DIR}' }} >> ${GITHUB_OUTPUT}
         echo port=${{ inputs.port && inputs.port || '${PORT}' }} >> ${GITHUB_OUTPUT}
         echo repo_name=${{ inputs.repo_name && inputs.repo_name || '${REPO_NAME}' }} >> ${GITHUB_OUTPUT}
-        echo common_repo_path=${COMMON_REPO_PATH} >> ${GITHUB_OUTPUT}
         echo dockerfile=${DOCKERFILE_PATH} >> ${GITHUB_OUTPUT}
 
     - name: Login to GHCR

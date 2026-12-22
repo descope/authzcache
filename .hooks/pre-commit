@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 
-if [ -d vendor ]; then
-	source vendor/github.com/descope/backend/common/scripts/lint/lint.sh
-else
-	source $GOPATH/src/github.com/descope/backend/common/scripts/lint/lint.sh
-fi
+source "$(git rev-parse --show-toplevel)/scripts/lint/lint.sh"
 
 run_default_linter --build-folder "cmd" --do-not-check-main $1
