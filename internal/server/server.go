@@ -89,7 +89,7 @@ func CheckHealth() error {
 	}
 	client := &http.Client{
 		Timeout:   5 * time.Second,
-		Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}, // #nosec G402 -- only calls this container
+		Transport: &http.Transport{TLSClientConfig: &tls.Config{MinVersion: config.GetTLSMinVersion(), InsecureSkipVerify: true}}, // #nosec G402 -- only calls this container
 	}
 	res, err := client.Get(scheme + "://" + config.GetHTTPHost() + ":" + config.GetHTTPPort() + "/healthz")
 	if err != nil {
