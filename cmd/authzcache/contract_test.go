@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -93,6 +94,15 @@ func (f *fakeDescope) lastRequest(t *testing.T, path, projectID string) descopeR
 	}
 	require.Failf(t, "request not found", "authzcache sent no %s request for project %s", path, projectID)
 	return descopeRequest{}
+}
+
+// received reports whether authzcache sent any request for the project
+func (f *fakeDescope) received(projectID string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.ContainsFunc(f.requests, func(r descopeRequest) bool {
+		return strings.HasPrefix(r.header.Get("Authorization"), "Bearer "+projectID+":")
+	})
 }
 
 func respond(status int, body string) http.HandlerFunc {
@@ -375,9 +385,29 @@ func TestContractErrors(t *testing.T) {
 		assert.Contains(t, res.body, `"errorCode":"E011001"`)
 	})
 
-	t.Run("body over 4MB", func(t *testing.T) {
+	// the limit is about 4MB of decoded data, which is a much bigger JSON body when it holds many small tuples
+	t.Run("accepts a large batch of relations", func(t *testing.T) {
+		const tuple = `{"resource":"r1","resourceType":"doc","relation":"owner","target":"u1","targetType":"user"}`
+		body := `{"tuples":[` + strings.Repeat(tuple+",", 99_999) + tuple + `]}`
+		require.Greater(t, len(body), 8<<20)
+		assert.Equal(t, http.StatusOK, s.post(t, "/v1/mgmt/fga/relations", "Pbatch", body).status)
+	})
+
+	t.Run("rejects an oversized request", func(t *testing.T) {
 		res := s.post(t, schemaPath, "Perrors", `{"dsl":"`+strings.Repeat("a", 5<<20)+`"}`)
 		assert.Equal(t, http.StatusRequestEntityTooLarge, res.status)
+		assert.Contains(t, res.body, `"errorCode":"E011005"`)
+	})
+
+	t.Run("recovers from a panic", func(t *testing.T) {
+		// a check result without its tuple makes the handler panic
+		descope.handle(checkPath, respond(http.StatusOK, `{"tuples":[{"allowed":true}]}`))
+		res := s.post(t, checkPath, "Ppanic", `{"tuples":[{"resource":"r1","resourceType":"doc","relation":"owner","target":"u1"}]}`)
+		assertError(t, res, http.StatusInternalServerError, `{"errorCode":"E010008","errorDescription":"Internal server error"}`)
+		assert.Equal(t, http.StatusOK, s.do(t, http.MethodGet, "/livez", "", nil).status)
+		entry := s.findLog(t, map[string]any{"level": "error", "MTD": "AuthzCache/Check", "PRID": "Ppanic"})
+		assert.NotEmpty(t, entry["RID"])
+		assert.NotEmpty(t, entry["recovery_stack"])
 	})
 
 	t.Run("unknown path", func(t *testing.T) {
@@ -389,6 +419,156 @@ func TestContractErrors(t *testing.T) {
 		assertError(t, s.do(t, http.MethodGet, checkPath, "", nil), http.StatusNotFound,
 			`{"errorCode":"E011006","errorDescription":"Request endpoint not found","errorMessage":"The path /v1/mgmt/fga/check is invalid or doesn't support GET requests"}`)
 	})
+}
+
+// Invalid requests are rejected before they reach the cache or Descope
+func TestContractValidation(t *testing.T) {
+	descope := newFakeDescope(t)
+	s := startServer(t, descope)
+
+	const (
+		relationsPath = "/v1/mgmt/fga/relations"
+		deletePath    = "/v1/mgmt/fga/relations/delete"
+		whoPath       = "/v1/mgmt/authz/re/who"
+		targetAllPath = "/v1/mgmt/authz/re/targetall"
+	)
+	// tuple returns a request with one valid tuple, except for the given field: "" removes it
+	tuple := func(field, value string) string {
+		fields := map[string]string{"resource": "r1", "resourceType": "doc", "relation": "owner", "target": "u1", "targetType": "user"}
+		fields[field] = value
+		if value == "" {
+			delete(fields, field)
+		}
+		b, err := json.Marshal(map[string]any{"tuples": []any{fields}}) //nolint:forbidigo // no backend helpers here
+		require.NoError(t, err)
+		return string(b)
+	}
+	long := func(n int) string { return strings.Repeat("a", n) }
+
+	type testCase struct{ path, request, message string }
+	tests := []testCase{
+		{schemaPath, `{}`, "The dsl field is required"},
+		{schemaPath, `{"dsl":"` + long(100_001) + `"}`, "The dsl field must be at most 100000 characters"},
+		{whoPath, `{}`, "The resource field is required"},
+		{whoPath, `{"resource":"r1"}`, "The relationDefinition field is required"},
+		{whoPath, `{"resource":"r1","relationDefinition":"owner"}`, "The namespace field is required"},
+		{targetAllPath, `{}`, "The target field is required"},
+		{targetAllPath, `{"target":"` + long(1001) + `"}`, "The target field must be at most 1000 characters"},
+	}
+	for _, path := range []string{checkPath, relationsPath, deletePath} {
+		for field, limit := range map[string]int{"resource": 1000, "resourceType": 100, "relation": 100, "target": 1000, "targetType": 100} {
+			if field != "targetType" { // the only optional one
+				tests = append(tests, testCase{path, tuple(field, ""), "The tuples[0]." + field + " field is required"})
+			}
+			tests = append(tests, testCase{path, tuple(field, long(limit+1)), fmt.Sprintf("The tuples[0].%s field must be at most %d characters", field, limit)})
+		}
+	}
+	for _, tt := range tests {
+		t.Run(tt.path+" "+tt.message, func(t *testing.T) {
+			res := s.post(t, tt.path, "Pinvalid", tt.request)
+			assert.Equal(t, http.StatusBadRequest, res.status)
+			assert.JSONEq(t, fmt.Sprintf(`{"errorCode":"E011003","errorDescription":"Request is invalid","errorMessage":%q,"message":%[1]q}`, tt.message), res.body)
+		})
+	}
+	assert.False(t, descope.received("Pinvalid"), "an invalid request reached Descope")
+
+	t.Run("the target type is optional", func(t *testing.T) {
+		assert.Equal(t, http.StatusOK, s.post(t, relationsPath, "Pvalid", tuple("targetType", "")).status)
+	})
+}
+
+// A repeated lookup is answered from the cache, after its candidates are checked again. That check needs the
+// request's context, or conditional access is decided without it.
+func TestContractCachedLookups(t *testing.T) {
+	descope := newFakeDescope(t)
+	s := startServer(t, descope)
+
+	tests := []struct {
+		name            string
+		path            string
+		request         string
+		descopeResponse string
+		checkedTuple    string
+	}{
+		{
+			name:            "WhoCanAccess",
+			path:            "/v1/mgmt/authz/re/who",
+			request:         `{"resource":"r1","relationDefinition":"owner","namespace":"doc","context":{"ip":"10.0.0.1"}}`,
+			descopeResponse: `{"targets":["u1"]}`,
+			checkedTuple:    `{"resource":"r1","resourceType":"doc","relation":"owner","target":"u1","targetType":"*"}`,
+		},
+		{
+			name:            "WhatCanTargetAccess",
+			path:            "/v1/mgmt/authz/re/targetall",
+			request:         `{"target":"u1","context":{"ip":"10.0.0.1"}}`,
+			descopeResponse: `{"relations":[{"resource":"r1","relationDefinition":"owner","namespace":"doc","target":"u1"}]}`,
+			checkedTuple:    `{"resource":"r1","resourceType":"doc","relation":"owner","target":"u1","targetType":"*"}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			projectID := "P" + tt.name
+			descope.handle(tt.path, respond(http.StatusOK, tt.descopeResponse))
+			descope.handle(checkPath, respond(http.StatusOK, `{"tuples":[{"tuple":`+tt.checkedTuple+`,"allowed":true,"info":{"direct":true}}]}`))
+
+			first := s.post(t, tt.path, projectID, tt.request)
+			require.Equal(t, http.StatusOK, first.status, first.body)
+
+			second := s.post(t, tt.path, projectID, tt.request)
+			assert.JSONEq(t, first.body, second.body)
+			assert.JSONEq(t, `{"ip":"10.0.0.1"}`, sentContext(t, descope.lastRequest(t, checkPath, projectID)))
+		})
+	}
+}
+
+// sentContext returns the context field of a request that authzcache sent to Descope
+func sentContext(t *testing.T, r descopeRequest) string {
+	var body struct{ Context json.RawMessage }
+	require.NoError(t, json.NewDecoder(strings.NewReader(r.body)).Decode(&body))
+	return string(body.Context)
+}
+
+// authzcache doesn't check the caller's key, so it must not be reachable from the network unless asked to
+func TestContractBindAddress(t *testing.T) {
+	var networkIP string
+	addrs, err := net.InterfaceAddrs()
+	require.NoError(t, err)
+	for _, addr := range addrs {
+		if ip, ok := addr.(*net.IPNet); ok && ip.IP.To4() != nil && ip.IP.IsGlobalUnicast() {
+			networkIP = ip.IP.String()
+			break
+		}
+	}
+	if networkIP == "" {
+		t.Skip("this machine has no network address")
+	}
+
+	descope := newFakeDescope(t)
+	dial := func(s *testServer) error {
+		conn, err := net.DialTimeout("tcp", net.JoinHostPort(networkIP, s.url[strings.LastIndex(s.url, ":")+1:]), 2*time.Second)
+		if err == nil {
+			_ = conn.Close()
+		}
+		return err
+	}
+	assert.Error(t, dial(startServer(t, descope)), "reachable from the network by default")
+	assert.NoError(t, dial(startServer(t, descope, "HTTP_HOST=0.0.0.0")))
+}
+
+// The connection is closed without a response when Descope is slower than the configured timeout
+func TestContractWriteTimeout(t *testing.T) {
+	descope := newFakeDescope(t)
+	descope.handle(schemaPath, func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(2 * time.Second)
+		respond(http.StatusOK, `{}`)(w, r)
+	})
+	s := startServer(t, descope, "AUTHZCACHE_HTTP_WRITE_TIMEOUT_IN_SECONDS=1")
+
+	res, err := http.Post(s.url+schemaPath, "application/json", strings.NewReader(`{"dsl":"x"}`))
+	if err == nil {
+		_ = res.Body.Close()
+	}
+	assert.Error(t, err)
 }
 
 // The project ID decides whose cache is read, so it must come from the bearer token and nowhere else
