@@ -33,8 +33,6 @@ linters:
         - pattern: 'fmt\.Print.*(# Do not commit print statements\.)?'
         - pattern: 'fmt\.Error.*(# Do not commit fmt error statements\.)?'
         - pattern: 'errors\.New$(# Do not create new errors from the standard go errors package\.)?'
-        - pattern: 'json\.Marshal.*(# Use utils\.Marshal\.)?'
-        - pattern: 'json\.Unmarshal.*(# Use utils\.Unmarshal\.)?'
         - pattern: '\.Msgf.*(# Do not use message formatting\.)?'
       exclude-godoc-examples: true
     revive:

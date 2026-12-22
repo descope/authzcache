@@ -239,7 +239,7 @@ func (s *testServer) findLog(t *testing.T, fields map[string]any) map[string]any
 	lines:
 		for line := range strings.Lines(s.logs.String()) {
 			var entry map[string]any
-			if json.Unmarshal([]byte(line), &entry) != nil { //nolint:forbidigo // no backend helpers here
+			if json.Unmarshal([]byte(line), &entry) != nil {
 				continue
 			}
 			for k, v := range fields {
@@ -453,7 +453,7 @@ func TestContractValidation(t *testing.T) {
 		if value == "" {
 			delete(fields, field)
 		}
-		b, err := json.Marshal(map[string]any{"tuples": []any{fields}}) //nolint:forbidigo // no backend helpers here
+		b, err := json.Marshal(map[string]any{"tuples": []any{fields}})
 		require.NoError(t, err)
 		return string(b)
 	}

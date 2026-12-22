@@ -2,6 +2,7 @@ package metrics
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,7 +12,6 @@ import (
 	"time"
 
 	"github.com/descope/authzcache/internal/services/caches"
-	"github.com/descope/backend/common/pkg/common/utils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -24,7 +24,7 @@ func TestReporterPostsMetrics(t *testing.T) {
 		require.Equal(t, http.MethodPost, r.Method)
 		receivedAuth = r.Header.Get("Authorization")
 		body, _ := io.ReadAll(r.Body)
-		_ = utils.Unmarshal(body, &receivedBody)
+		_ = json.Unmarshal(body, &receivedBody)
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer srv.Close()
@@ -69,7 +69,7 @@ func TestReporterPostsSizesForIdleProject(t *testing.T) {
 	var receivedBody metricsRequest
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		_ = utils.Unmarshal(body, &receivedBody)
+		_ = json.Unmarshal(body, &receivedBody)
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer srv.Close()
@@ -188,7 +188,7 @@ func TestReporterComputesAverages(t *testing.T) {
 	var receivedBody metricsRequest
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		_ = utils.Unmarshal(body, &receivedBody)
+		_ = json.Unmarshal(body, &receivedBody)
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer srv.Close()

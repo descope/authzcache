@@ -10,10 +10,10 @@ import (
 
 	"cel.dev/cel-go/cel"
 	"github.com/descope/authzcache/internal/config"
-	celtypes "github.com/descope/backend/authzservice/pkg/authzservice/cel/descopecel"
+	celtypes "github.com/descope/authzcache/pkg/descopecel"
 	"github.com/descope/go-sdk/descope"
-	lru "github.com/descope/golang-lru"
 	"github.com/google/uuid"
+	lru "github.com/hashicorp/golang-lru/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
@@ -76,8 +76,8 @@ func TestSchemaUpdate(t *testing.T) {
 	// update the schema
 	cache.UpdateCacheWithSchema(ctx, schema)
 	// check that all caches are now empty
-	assert.Equal(t, 0, cache.directRelationCache.Len(ctx))
-	assert.Equal(t, 0, cache.indirectRelationCache.Len(ctx))
+	assert.Equal(t, 0, cache.directRelationCache.Len())
+	assert.Equal(t, 0, cache.indirectRelationCache.Len())
 	// check that the schema is updated
 	fromCache := cache.GetSchema()
 	require.Equal(t, schemaDef, fromCache.Schema)
@@ -95,8 +95,8 @@ func TestUpdateCacheWithChecks(t *testing.T) {
 		assert.Equal(t, cr.direct, direct)
 	}
 	// call UpdateCacheWithChecks using the already cached relations, verify that no new entries are added to the cache and that the cache is not invalidated
-	directSize := cache.directRelationCache.Len(ctx)
-	indirectSize := cache.indirectRelationCache.Len(ctx)
+	directSize := cache.directRelationCache.Len()
+	indirectSize := cache.indirectRelationCache.Len()
 	for _, cr := range cachedRelations {
 		cache.UpdateCacheWithChecks(ctx, []*descope.FGACheck{{Allowed: cr.allowed, Relation: cr.r, Info: &descope.FGACheckInfo{Direct: cr.direct}}})
 		// validate CheckRelation after the 2nd update, should return the same results
@@ -105,8 +105,8 @@ func TestUpdateCacheWithChecks(t *testing.T) {
 		assert.Equal(t, cr.allowed, allowed)
 		assert.Equal(t, cr.direct, direct)
 	}
-	assert.Equal(t, directSize, cache.directRelationCache.Len(ctx))
-	assert.Equal(t, indirectSize, cache.indirectRelationCache.Len(ctx))
+	assert.Equal(t, directSize, cache.directRelationCache.Len())
+	assert.Equal(t, indirectSize, cache.indirectRelationCache.Len())
 }
 
 func TestUpdateCacheWithAddedRelations(t *testing.T) {
@@ -258,15 +258,15 @@ func TestEmptyActions(t *testing.T) {
 	cache, _ := setup(t)
 	cachedRelations := updateBothCachesWithChecks(ctx, t, cache)
 	// get the initial cache size
-	expectedDirectSize := cache.directRelationCache.Len(ctx)
-	expectedIndirectSize := cache.indirectRelationCache.Len(ctx)
+	expectedDirectSize := cache.directRelationCache.Len()
+	expectedIndirectSize := cache.indirectRelationCache.Len()
 	// perform empty updates
 	cache.UpdateCacheWithAddedRelations(ctx, nil)
 	cache.UpdateCacheWithDeletedRelations(ctx, nil)
 	cache.UpdateCacheWithChecks(ctx, nil)
 	// cache should not change
-	assert.Equal(t, expectedDirectSize, cache.directRelationCache.Len(ctx))
-	assert.Equal(t, expectedIndirectSize, cache.indirectRelationCache.Len(ctx))
+	assert.Equal(t, expectedDirectSize, cache.directRelationCache.Len())
+	assert.Equal(t, expectedIndirectSize, cache.indirectRelationCache.Len())
 	for _, cr := range cachedRelations {
 		allowed, direct, ok := checkRelation(ctx, cache, cr.r)
 		assert.True(t, ok)
@@ -305,8 +305,8 @@ func TestHandleRemotePollingTick_RemoteChangesError(t *testing.T) {
 	// populate the cache with some relations
 	cachedRelations := updateBothCachesWithChecks(ctx, t, cache)
 	// sanity: the cache is now populated
-	require.Greater(t, cache.directRelationCache.Len(ctx), 0)
-	require.Greater(t, cache.indirectRelationCache.Len(ctx), 0)
+	require.Greater(t, cache.directRelationCache.Len(), 0)
+	require.Greater(t, cache.indirectRelationCache.Len(), 0)
 	require.NotNil(t, cache.GetSchema())
 	//record the current time
 	timeBeforePolling := time.Now()
@@ -343,8 +343,8 @@ func TestHandleRemotePollingTick_CooldownWindowZero(t *testing.T) {
 	// populate the cache
 	cache.UpdateCacheWithSchema(ctx, &descope.FGASchema{Schema: "schema"})
 	cachedRelations := updateBothCachesWithChecks(ctx, t, cache)
-	require.Greater(t, cache.directRelationCache.Len(ctx), 0)
-	require.Greater(t, cache.indirectRelationCache.Len(ctx), 0)
+	require.Greater(t, cache.directRelationCache.Len(), 0)
+	require.Greater(t, cache.indirectRelationCache.Len(), 0)
 	// call the tick handler
 	cache.updateCacheWithRemotePolling(ctx)
 	// verify that all caches were purged immediately
@@ -369,7 +369,7 @@ func TestHandleRemotePollingTick_CooldownWindowStartsOnFirstError(t *testing.T) 
 	// populate the cache
 	cache.UpdateCacheWithSchema(ctx, &descope.FGASchema{Schema: "schema"})
 	cachedRelations := updateBothCachesWithChecks(ctx, t, cache)
-	require.Greater(t, cache.directRelationCache.Len(ctx), 0)
+	require.Greater(t, cache.directRelationCache.Len(), 0)
 	// call the tick handler
 	cache.updateCacheWithRemotePolling(ctx)
 	// verify that caches were NOT purged
@@ -428,20 +428,20 @@ func TestHandleRemotePollingTick_CooldownWindowElapsesAndPurges(t *testing.T) {
 	// populate the cache
 	cache.UpdateCacheWithSchema(ctx, &descope.FGASchema{Schema: "schema"})
 	updateBothCachesWithChecks(ctx, t, cache)
-	require.Greater(t, cache.directRelationCache.Len(ctx), 0)
+	require.Greater(t, cache.directRelationCache.Len(), 0)
 	// trigger error to start cooldown
 	cache.updateCacheWithRemotePolling(ctx)
 	// verify cooldown is active and cache is still valid
 	require.NotNil(t, cache.remoteChanges.purgeCooldownTimer)
-	require.Greater(t, cache.directRelationCache.Len(ctx), 0, "cache should still be valid immediately after error")
+	require.Greater(t, cache.directRelationCache.Len(), 0, "cache should still be valid immediately after error")
 	// wait for cooldown to elapse with generous buffer to avoid flakiness
 	time.Sleep(cooldownDuration + 50*time.Millisecond)
 	// verify that caches were purged
 	assert.Nil(t, cache.GetSchema(), "schema should be purged after cooldown")
 	cache.mutex.RLock()
 	defer cache.mutex.RUnlock()
-	assert.Equal(t, 0, cache.directRelationCache.Len(ctx), "cache should be purged after cooldown")
-	assert.Equal(t, 0, cache.indirectRelationCache.Len(ctx), "cache should be purged after cooldown")
+	assert.Equal(t, 0, cache.directRelationCache.Len(), "cache should be purged after cooldown")
+	assert.Equal(t, 0, cache.indirectRelationCache.Len(), "cache should be purged after cooldown")
 }
 
 func TestHandleRemotePollingTick_SubsequentErrorsDuringCooldown(t *testing.T) {
@@ -468,7 +468,7 @@ func TestHandleRemotePollingTick_SubsequentErrorsDuringCooldown(t *testing.T) {
 	// verify that the timer didn't change (same timer instance)
 	assert.Same(t, firstTimer, cache.remoteChanges.purgeCooldownTimer, "timer should not be reset")
 	// cache should still be valid
-	assert.Greater(t, cache.directRelationCache.Len(ctx), 0)
+	assert.Greater(t, cache.directRelationCache.Len(), 0)
 }
 
 func TestHandleRemotePollingTick_TooManyModifiedRelations_PurgesImmediately(t *testing.T) {
@@ -484,8 +484,8 @@ func TestHandleRemotePollingTick_TooManyModifiedRelations_PurgesImmediately(t *t
 	// populate the cache
 	cache.UpdateCacheWithSchema(ctx, &descope.FGASchema{Schema: "schema"})
 	cachedRelations := updateBothCachesWithChecks(ctx, t, cache)
-	require.Greater(t, cache.directRelationCache.Len(ctx), 0)
-	require.Greater(t, cache.indirectRelationCache.Len(ctx), 0)
+	require.Greater(t, cache.directRelationCache.Len(), 0)
+	require.Greater(t, cache.indirectRelationCache.Len(), 0)
 	// call the tick handler
 	cache.updateCacheWithRemotePolling(ctx)
 	// verify that all caches were purged immediately
@@ -510,12 +510,12 @@ func TestHandleRemotePollingTick_TooManyModifiedRelations_CancelsPendingCooldown
 	// populate the cache
 	cache.UpdateCacheWithSchema(ctx, &descope.FGASchema{Schema: "schema"})
 	updateBothCachesWithChecks(ctx, t, cache)
-	require.Greater(t, cache.directRelationCache.Len(ctx), 0)
+	require.Greater(t, cache.directRelationCache.Len(), 0)
 	// trigger first error to start cooldown
 	cache.updateCacheWithRemotePolling(ctx)
 	require.NotNil(t, cache.remoteChanges.purgeCooldownTimer, "timer should be active after first error")
 	// cache should still be valid during cooldown
-	require.Greater(t, cache.directRelationCache.Len(ctx), 0)
+	require.Greater(t, cache.directRelationCache.Len(), 0)
 	// now simulate E173012 error
 	remoteChecker.GetModifiedFunc = func(_ context.Context, _ time.Time) (*descope.AuthzModified, error) {
 		return nil, &descope.Error{Code: "E173012", Description: "Requested too many modified relations"}
@@ -524,8 +524,8 @@ func TestHandleRemotePollingTick_TooManyModifiedRelations_CancelsPendingCooldown
 	// verify cooldown was cancelled and caches were purged
 	assert.Nil(t, cache.remoteChanges.purgeCooldownTimer, "timer should be cancelled")
 	assert.Nil(t, cache.GetSchema(), "schema should be purged")
-	assert.Equal(t, 0, cache.directRelationCache.Len(ctx), "direct cache should be purged")
-	assert.Equal(t, 0, cache.indirectRelationCache.Len(ctx), "indirect cache should be purged")
+	assert.Equal(t, 0, cache.directRelationCache.Len(), "direct cache should be purged")
+	assert.Equal(t, 0, cache.indirectRelationCache.Len(), "indirect cache should be purged")
 }
 
 func TestHandleRemotePollingTick_TooManyModifiedRelations_WithZeroCooldown(t *testing.T) {
@@ -541,8 +541,8 @@ func TestHandleRemotePollingTick_TooManyModifiedRelations_WithZeroCooldown(t *te
 	// populate the cache
 	cache.UpdateCacheWithSchema(ctx, &descope.FGASchema{Schema: "schema"})
 	cachedRelations := updateBothCachesWithChecks(ctx, t, cache)
-	require.Greater(t, cache.directRelationCache.Len(ctx), 0)
-	require.Greater(t, cache.indirectRelationCache.Len(ctx), 0)
+	require.Greater(t, cache.directRelationCache.Len(), 0)
+	require.Greater(t, cache.indirectRelationCache.Len(), 0)
 	// call the tick handler
 	cache.updateCacheWithRemotePolling(ctx)
 	// verify that all caches were purged immediately
@@ -560,8 +560,8 @@ func TestHandleRemotePollingTick_RemoteSchemaChange(t *testing.T) {
 	// populate the cache with some relations
 	cachedRelations := updateBothCachesWithChecks(ctx, t, cache)
 	// sanity check: the cache is now populated
-	require.Greater(t, cache.directRelationCache.Len(ctx), 0)
-	require.Greater(t, cache.indirectRelationCache.Len(ctx), 0)
+	require.Greater(t, cache.directRelationCache.Len(), 0)
+	require.Greater(t, cache.indirectRelationCache.Len(), 0)
 	// Simulate a schema change in the remote
 	remoteChecker.GetModifiedFunc = func(_ context.Context, _ time.Time) (*descope.AuthzModified, error) {
 		return &descope.AuthzModified{SchemaChanged: true}, nil
@@ -595,8 +595,8 @@ func TestHandleRemotePollingTick_RemoteRelationChange(t *testing.T) {
 	cache.UpdateCacheWithSchema(ctx, &descope.FGASchema{Schema: "schema"})
 	cachedRelations := updateBothCachesWithChecks(ctx, t, cache)
 	// sanity check: the cache is now populated
-	require.Greater(t, cache.directRelationCache.Len(ctx), 0)
-	require.Greater(t, cache.indirectRelationCache.Len(ctx), 0)
+	require.Greater(t, cache.directRelationCache.Len(), 0)
+	require.Greater(t, cache.indirectRelationCache.Len(), 0)
 	// get one of the cached (direct) relations resource
 	resourceChanged := cachedRelations[0].r.Resource
 	targetChanged := "user2"
@@ -611,7 +611,7 @@ func TestHandleRemotePollingTick_RemoteRelationChange(t *testing.T) {
 	// Verify that the schema cache was not invalidated
 	assert.NotNil(t, cache.GetSchema())
 	// Verify that all indirect relations are now invalidated
-	assert.Equal(t, 0, cache.indirectRelationCache.Len(ctx))
+	assert.Equal(t, 0, cache.indirectRelationCache.Len())
 	// verify that all relations not changed remotely are still in the cache
 	var atLeastOneStillInCache bool
 	for _, cr := range cachedRelations {
@@ -665,8 +665,8 @@ func TestHandleRemotePollingTick_NoRemoteChanges(t *testing.T) {
 	cache.UpdateCacheWithSchema(ctx, &descope.FGASchema{Schema: "schema"})
 	cachedRelations := updateBothCachesWithChecks(ctx, t, cache)
 	// sanity check: the cache is now populated
-	require.Greater(t, cache.directRelationCache.Len(ctx), 0)
-	require.Greater(t, cache.indirectRelationCache.Len(ctx), 0)
+	require.Greater(t, cache.directRelationCache.Len(), 0)
+	require.Greater(t, cache.indirectRelationCache.Len(), 0)
 	// Simulate no changes in the remote
 	var remoteCalled bool
 	remoteChecker.GetModifiedFunc = func(_ context.Context, _ time.Time) (*descope.AuthzModified, error) {
@@ -930,11 +930,11 @@ func TestUnderstandEvictionCallback(t *testing.T) {
 	cache.Remove(2)
 	cache.Add(1, 1)
 	cache.Add(2, 2)
-	require.Equal(t, 0, cbCallCount, "evict callback should not have been called since no eviction happened")
+	require.Equal(t, 2, cbCallCount, "removing an existing key calls the evict callback")
 	cache.Add(3, 3) // this addition should call the evict CB since the cache is full
-	require.Equal(t, 1, cbCallCount)
+	require.Equal(t, 3, cbCallCount)
 	cache.Purge()
-	require.Equal(t, 3, cbCallCount) // purge also calls the evict CB
+	require.Equal(t, 5, cbCallCount) // purge also calls the evict CB
 }
 
 func TestRemoveIndexOnEviction(t *testing.T) {
@@ -943,8 +943,8 @@ func TestRemoveIndexOnEviction(t *testing.T) {
 	t.Setenv(config.ConfigKeyDirectRelationCacheSizePerProject, "2")
 	cache, _ := setup(t)
 	// add 2 direct relations
-	cache.addDirectRelation(ctx, &descope.FGARelation{Resource: "r1", Target: "t1", Relation: "owner"}, &cachedGrant{allowed: true})
-	cache.addDirectRelation(ctx, &descope.FGARelation{Resource: "r1", Target: "t2", Relation: "owner"}, &cachedGrant{allowed: true})
+	cache.addDirectRelation(&descope.FGARelation{Resource: "r1", Target: "t1", Relation: "owner"}, &cachedGrant{allowed: true})
+	cache.addDirectRelation(&descope.FGARelation{Resource: "r1", Target: "t2", Relation: "owner"}, &cachedGrant{allowed: true})
 	// assert all indices created and added
 	assert.True(t, slices.Contains(cache.directResourcesIndex["r1"]["t1"], key(&descope.FGARelation{Resource: "r1", Target: "t1", Relation: "owner"})))
 	assert.True(t, slices.Contains(cache.directResourcesIndex["r1"]["t2"], key(&descope.FGARelation{Resource: "r1", Target: "t2", Relation: "owner"})))
@@ -957,7 +957,7 @@ func TestRemoveIndexOnEviction(t *testing.T) {
 	assert.Equal(t, 1, len(cache.directTargetsIndex["t1"]))
 	assert.Equal(t, 1, len(cache.directTargetsIndex["t2"]))
 	// add 3rd relation (this should trigger an eviction)
-	cache.addDirectRelation(ctx, &descope.FGARelation{Resource: "r1", Target: "t3", Relation: "owner"}, &cachedGrant{allowed: true})
+	cache.addDirectRelation(&descope.FGARelation{Resource: "r1", Target: "t3", Relation: "owner"}, &cachedGrant{allowed: true})
 	// assert that the 1st relation was evicted from the cache and the indices
 	_, _, ok := checkRelation(ctx, cache, &descope.FGARelation{Resource: "r1", Target: "t1", Relation: "owner"})
 	assert.False(t, ok)
@@ -985,15 +985,15 @@ func TestRemoveIndexOnEviction_ColonInIDs(t *testing.T) {
 	r1 := &descope.FGARelation{Resource: "org:r1", Target: "user:t1", Relation: "owner"}
 	r2 := &descope.FGARelation{Resource: "org:r1", Target: "user:t2", Relation: "owner"}
 	r3 := &descope.FGARelation{Resource: "org:r1", Target: "user:t3", Relation: "owner"}
-	cache.addDirectRelation(ctx, r1, &cachedGrant{allowed: true})
-	cache.addDirectRelation(ctx, r2, &cachedGrant{allowed: true})
+	cache.addDirectRelation(r1, &cachedGrant{allowed: true})
+	cache.addDirectRelation(r2, &cachedGrant{allowed: true})
 	// assert all indices created and added
 	assert.True(t, slices.Contains(cache.directResourcesIndex["org:r1"]["user:t1"], key(r1)))
 	assert.True(t, slices.Contains(cache.directResourcesIndex["org:r1"]["user:t2"], key(r2)))
 	assert.True(t, slices.Contains(cache.directTargetsIndex["user:t1"]["org:r1"], key(r1)))
 	assert.True(t, slices.Contains(cache.directTargetsIndex["user:t2"]["org:r1"], key(r2)))
 	// add 3rd relation (triggers eviction of r1)
-	cache.addDirectRelation(ctx, r3, &cachedGrant{allowed: true})
+	cache.addDirectRelation(r3, &cachedGrant{allowed: true})
 	// assert that r1 was evicted from the cache and indices (no orphaned entries)
 	_, _, ok := checkRelation(ctx, cache, r1)
 	assert.False(t, ok)
@@ -1083,9 +1083,9 @@ func BenchmarkCheckRelation(b *testing.B) {
 		for i := 0; i < b.N; i++ {
 			j := i % 1_000_000
 			if i%2 == 0 {
-				cache.removeDirectRelationsByResource(ctx, resource(resources[j]))
+				cache.removeDirectRelationsByResource(resource(resources[j]))
 			} else {
-				cache.removeDirectRelationsByTarget(ctx, target(targets[j]))
+				cache.removeDirectRelationsByTarget(target(targets[j]))
 			}
 		}
 	})
@@ -1094,9 +1094,9 @@ func BenchmarkCheckRelation(b *testing.B) {
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
 			if i%2 == 0 {
-				cache.removeDirectRelationsByResource(ctx, resource(uuid.NewString()))
+				cache.removeDirectRelationsByResource(resource(uuid.NewString()))
 			} else {
-				cache.removeDirectRelationsByTarget(ctx, target(uuid.NewString()))
+				cache.removeDirectRelationsByTarget(target(uuid.NewString()))
 			}
 		}
 	})
@@ -1146,8 +1146,8 @@ func updateBothCachesWithChecks(ctx context.Context, t *testing.T, cache *projec
 	}
 	cache.UpdateCacheWithChecks(ctx, checks)
 	// validate cache distribution
-	require.Equal(t, 4, cache.directRelationCache.Len(ctx))
-	require.Equal(t, 2, cache.indirectRelationCache.Len(ctx))
+	require.Equal(t, 4, cache.directRelationCache.Len())
+	require.Equal(t, 2, cache.indirectRelationCache.Len())
 	return []*cachedRelation{
 		{allowed: true, direct: true, r: directTrueRelation},
 		{allowed: false, direct: true, r: directFalseRelation},

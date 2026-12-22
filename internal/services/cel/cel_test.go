@@ -7,7 +7,7 @@ import (
 
 	"cel.dev/cel-go/cel"
 	edgecel "github.com/descope/authzcache/internal/services/cel"
-	celtypes "github.com/descope/backend/authzservice/pkg/authzservice/cel/descopecel"
+	celtypes "github.com/descope/authzcache/pkg/descopecel"
 	"github.com/descope/go-sdk/descope"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
