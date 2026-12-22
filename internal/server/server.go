@@ -104,7 +104,6 @@ func CheckHealth() error {
 func newHandler(ctx context.Context, api authzcv1.AuthzCacheServer, draining *atomic.Bool) (http.Handler, error) {
 	mux := runtime.NewServeMux(
 		runtime.WithErrorHandler(writeError),
-		runtime.WithRoutingErrorHandler(writeRoutingError),
 		runtime.WithForwardResponseOption(func(_ context.Context, w http.ResponseWriter, _ proto.Message) error {
 			setNoStore(w)
 			return nil

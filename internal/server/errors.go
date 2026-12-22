@@ -76,17 +76,9 @@ func gatewayError(r *http.Request, err error) se.ServiceError {
 		return se.BadRequest.New(message)
 	case codes.ResourceExhausted:
 		return se.PayloadTooLarge.New(st.Message())
-	case codes.NotFound:
+	case codes.NotFound, codes.Unimplemented: // unknown path, wrong method
 		return se.EndpointNotFound.New("The path " + r.URL.Path + " is invalid or doesn't support " + r.Method + " requests")
 	default:
 		return se.UntypedError.New("")
 	}
-}
-
-// writeRoutingError answers a wrong method like an unknown path
-func writeRoutingError(ctx context.Context, mux *runtime.ServeMux, marshaler runtime.Marshaler, w http.ResponseWriter, r *http.Request, httpStatus int) {
-	if httpStatus == http.StatusMethodNotAllowed {
-		httpStatus = http.StatusNotFound
-	}
-	runtime.DefaultRoutingErrorHandler(ctx, mux, marshaler, w, r, httpStatus)
 }
