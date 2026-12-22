@@ -3,14 +3,22 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -172,6 +180,9 @@ func startServer(t *testing.T, descope *fakeDescope, extraEnv ...string) *testSe
 			"AUTHZCACHE_METRICS_REPORT_ENABLED=FALSE",
 		}, extraEnv...),
 	}
+	if slices.Contains(extraEnv, "GRPC_GATEWAY_TLS_SERVER_ENABLED=true") {
+		s.url = "https" + strings.TrimPrefix(s.url, "http")
+	}
 	s.cmd = serverCommand(context.Background(), s.env)
 	s.cmd.Stdout = s.logs
 	require.NoError(t, s.cmd.Start())
@@ -183,7 +194,7 @@ func startServer(t *testing.T, descope *fakeDescope, extraEnv ...string) *testSe
 		}
 	})
 	require.Eventually(t, func() bool {
-		res, err := http.Get(s.url + "/livez")
+		res, err := testClient.Get(s.url + "/livez")
 		if err != nil {
 			return false
 		}
@@ -192,6 +203,9 @@ func startServer(t *testing.T, descope *fakeDescope, extraEnv ...string) *testSe
 	}, 15*time.Second, 50*time.Millisecond, "server did not start")
 	return s
 }
+
+// testClient accepts the self-signed certificate of the TLS test
+var testClient = &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}} // #nosec G402 -- test client
 
 type testResponse struct {
 	status int
@@ -205,7 +219,7 @@ func (s *testServer) do(t *testing.T, method, path, body string, header map[stri
 	for k, v := range header {
 		req.Header.Set(k, v)
 	}
-	res, err := http.DefaultClient.Do(req)
+	res, err := testClient.Do(req)
 	require.NoError(t, err)
 	defer func() { _ = res.Body.Close() }()
 	resBody, err := io.ReadAll(res.Body)
@@ -553,6 +567,49 @@ func TestContractBindAddress(t *testing.T) {
 	}
 	assert.Error(t, dial(startServer(t, descope)), "reachable from the network by default")
 	assert.NoError(t, dial(startServer(t, descope, "HTTP_HOST=0.0.0.0")))
+}
+
+// The integration environment serves authzcache over TLS, with these env vars
+func TestContractTLS(t *testing.T) {
+	certFile, keyFile := selfSignedCert(t)
+	s := startServer(t, newFakeDescope(t),
+		"GRPC_GATEWAY_TLS_SERVER_ENABLED=true", "GRPC_GATEWAY_TLS_CLIENT_ENABLED=true",
+		"GRPC_GATEWAY_TLS_SERVER_CERT_FILE="+certFile, "GRPC_GATEWAY_TLS_SERVER_KEY_FILE="+keyFile,
+		"GRPC_TLS_SERVER_ENABLED=true", "GRPC_TLS_CLIENT_ENABLED=true", "GRPC_TLS_CA_CERT_FILE="+certFile,
+		"GRPC_TLS_SERVER_CERT_FILE="+certFile, "GRPC_TLS_SERVER_KEY_FILE="+keyFile,
+		"GRPC_TLS_CLIENT_CERT_FILE="+certFile, "GRPC_TLS_CLIENT_KEY_FILE="+keyFile,
+	)
+
+	res := s.post(t, checkPath, "Ptls", `{}`)
+	assert.Equal(t, http.StatusOK, res.status, res.body)
+	assert.NoError(t, serverCommand(t.Context(), s.env, "--healthz").Run())
+
+	// plain HTTP is refused
+	plain, err := http.Get(strings.Replace(s.url, "https", "http", 1) + "/livez")
+	require.NoError(t, err)
+	_ = plain.Body.Close()
+	assert.Equal(t, http.StatusBadRequest, plain.StatusCode)
+}
+
+func selfSignedCert(t *testing.T) (certFile, keyFile string) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		IPAddresses:  []net.IP{net.IPv4(127, 0, 0, 1)},
+	}
+	cert, err := x509.CreateCertificate(rand.Reader, template, template, key.Public(), key)
+	require.NoError(t, err)
+	keyBytes, err := x509.MarshalPKCS8PrivateKey(key)
+	require.NoError(t, err)
+
+	dir := t.TempDir()
+	certFile, keyFile = filepath.Join(dir, "tls.crt"), filepath.Join(dir, "tls.key")
+	require.NoError(t, os.WriteFile(certFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert}), 0o600))
+	require.NoError(t, os.WriteFile(keyFile, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyBytes}), 0o600))
+	return certFile, keyFile
 }
 
 // The connection is closed without a response when Descope is slower than the configured timeout
