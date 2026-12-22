@@ -79,6 +79,7 @@ func serve() {
 				runtime.WithIncomingHeaderMatcher(middlewares.ProjectIDHeaderMatcher),
 			},
 			SkipInitCommonProjectCache: true,
+			SkipGatewayDialProxy:       true, // HTTPS_PROXY is for Descope calls only
 		})
 
 	if err != nil {

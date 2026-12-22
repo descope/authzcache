@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.1](https://github.com/descope/authzcache/compare/v1.3.0...v1.3.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **metrics:** don't count a lookup's candidate filtering as a Check call ([#1017](https://github.com/descope/authzcache/issues/1017)) ([8e0f5da](https://github.com/descope/authzcache/commit/8e0f5dab7ad343ec667c8e373baa30b0ec5c210c))
+* start when HTTPS_PROXY is set ([#1050](https://github.com/descope/authzcache/issues/1050)) ([5359c43](https://github.com/descope/authzcache/commit/5359c43c6513e11ec3019596a3e76e40879dcef1))
+
 ## [1.3.0](https://github.com/descope/authzcache/compare/v1.2.4...v1.3.0) (2026-12-15)
 
 
