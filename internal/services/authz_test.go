@@ -871,3 +871,124 @@ func BenchmarkCheck(b *testing.B) {
 		})
 	}
 }
+
+// regionSDK mimics Descope for one condition-gated grant: alice always has access, bob only when context has region=eu.
+type regionSDK struct {
+	*mocksmgmt.MockManagement
+	authz *regionAuthz
+}
+
+func (s *regionSDK) Authz() sdk.Authz { return s.authz }
+
+type regionAuthz struct {
+	*mocksmgmt.MockAuthz
+	contexts []map[string]any // context of every lookup that reached Descope, in order
+}
+
+func (a *regionAuthz) WhoCanAccess(ctx context.Context, resource, relationDefinition, namespace string) ([]string, error) {
+	return a.WhoCanAccessWithContext(ctx, resource, relationDefinition, namespace, nil)
+}
+
+func (a *regionAuthz) WhoCanAccessWithContext(_ context.Context, _, _, _ string, extraContext map[string]any) ([]string, error) {
+	a.contexts = append(a.contexts, extraContext)
+	if extraContext["region"] == "eu" {
+		return []string{"alice", "bob"}, nil
+	}
+	return []string{"alice"}, nil
+}
+
+func (a *regionAuthz) WhatCanTargetAccess(ctx context.Context, target string) ([]*descope.AuthzRelation, error) {
+	return a.WhatCanTargetAccessWithContext(ctx, target, nil)
+}
+
+func (a *regionAuthz) WhatCanTargetAccessWithContext(_ context.Context, target string, extraContext map[string]any) ([]*descope.AuthzRelation, error) {
+	a.contexts = append(a.contexts, extraContext)
+	relations := []*descope.AuthzRelation{{Resource: "public", RelationDefinition: "viewer", Namespace: "docs", Target: target}}
+	if extraContext["region"] == "eu" {
+		relations = append(relations, &descope.AuthzRelation{Resource: "eu-only", RelationDefinition: "viewer", Namespace: "docs", Target: target})
+	}
+	return relations, nil
+}
+
+// noPollingCache is the real cache without its background polling goroutine.
+type noPollingCache struct {
+	caches.ProjectAuthzCache
+}
+
+func (noPollingCache) StartRemoteChangesPolling(_ context.Context) {}
+
+// newRegionAuthzCache uses the real cache, so the tests see what one caller leaves behind for the next.
+func newRegionAuthzCache(t *testing.T) (AuthzCache, *regionAuthz) {
+	fga := &mocksmgmt.MockFGA{}
+	// cached candidates are re-checked before they are returned: allow all of them, so an entry cached for the wrong caller shows up in the result
+	fga.CheckWithContextAssert = func(relations []*descope.FGARelation, _ map[string]any) {
+		fga.CheckWithContextResponse = nil
+		for _, r := range relations {
+			fga.CheckWithContextResponse = append(fga.CheckWithContextResponse, &descope.FGACheck{Allowed: true, Relation: r, Info: &descope.FGACheckInfo{Direct: true}})
+		}
+	}
+	authz := &regionAuthz{MockAuthz: &mocksmgmt.MockAuthz{}}
+	remote := &regionSDK{MockManagement: &mocksmgmt.MockManagement{MockFGA: fga}, authz: authz}
+	ac, err := New(context.TODO(),
+		func(ctx context.Context, checker caches.RemoteChangesChecker) (caches.ProjectAuthzCache, error) {
+			cache, err := caches.NewProjectAuthzCache(ctx, checker)
+			return noPollingCache{cache}, err
+		},
+		func(_ string, _ logger.LoggerInterface) (sdk.Management, error) { return remote, nil },
+		nil)
+	require.NoError(t, err)
+	return ac, authz
+}
+
+func TestLookups_ContextDependentAnswersAreNotShared(t *testing.T) {
+	lookups := map[string]struct {
+		lookup      func(ac AuthzCache, extraContext map[string]any) ([]string, error)
+		always      string
+		conditional string // returned only for region=eu
+	}{
+		"WhoCanAccess": {
+			lookup: func(ac AuthzCache, extraContext map[string]any) ([]string, error) {
+				return ac.WhoCanAccess(context.TODO(), "doc1", "viewer", "docs", extraContext)
+			},
+			always:      "alice",
+			conditional: "bob",
+		},
+		"WhatCanTargetAccess": {
+			lookup: func(ac AuthzCache, extraContext map[string]any) ([]string, error) {
+				relations, err := ac.WhatCanTargetAccess(context.TODO(), "bob", extraContext)
+				var resources []string
+				for _, r := range relations {
+					resources = append(resources, r.Resource)
+				}
+				return resources, err
+			},
+			always:      "public",
+			conditional: "eu-only",
+		},
+	}
+	eu, us := map[string]any{"region": "eu"}, map[string]any{"region": "us"}
+	for name, tc := range lookups {
+		t.Run(name, func(t *testing.T) {
+			ac, authz := newRegionAuthzCache(t)
+			steps := []struct {
+				name         string
+				extraContext map[string]any
+				expected     []string
+			}{
+				{"eu caller on an empty cache", eu, []string{tc.always, tc.conditional}},
+				{"us caller after the eu answer", us, []string{tc.always}},
+				{"no context after both", nil, []string{tc.always}},
+				{"eu caller after the no-context answer was cached", eu, []string{tc.always, tc.conditional}},
+				{"no context is served from the cache", nil, []string{tc.always}},
+				{"empty context is the same as no context", map[string]any{}, []string{tc.always}},
+			}
+			for _, step := range steps {
+				result, err := tc.lookup(ac, step.extraContext)
+				require.NoError(t, err, step.name)
+				require.Equal(t, step.expected, result, step.name)
+			}
+			// the last two steps never reach Descope: lookups without context are still cached
+			require.Equal(t, []map[string]any{eu, us, nil, eu}, authz.contexts)
+		})
+	}
+}
