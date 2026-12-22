@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"runtime/debug"
 	"strings"
-	"time"
 
 	"github.com/descope/authzcache/internal/cctx"
 	se "github.com/descope/authzcache/pkg/authzcache/errors"
@@ -56,7 +55,6 @@ type request interface {
 
 // call validates the request and runs its handler, turning a panic into an error
 func call[Req request, Res any](ctx context.Context, req Req, handler func(context.Context, Req) (*Res, error)) (res *Res, err error) {
-	start := time.Now()
 	fullMethod, _ := runtime.RPCMethod(ctx) // e.g. /authzcv1.AuthzCache/Check
 	_, method, _ := strings.Cut(fullMethod, ".")
 	// The caller's disconnect or timeout must not stop a write midway, nor the cache polling that a first request starts
@@ -71,9 +69,6 @@ func call[Req request, Res any](ctx context.Context, req Req, handler func(conte
 				Msg("Server call caused a panic")
 			res, err = nil, se.ServicePanic.New("")
 		}
-		if err != nil {
-			logFailure(ctx, fullMethod, start, err)
-		}
 	}()
 
 	if size := proto.Size(req); size > maxRequestSize {
@@ -83,20 +78,4 @@ func call[Req request, Res any](ctx context.Context, req Req, handler func(conte
 		return nil, se.ValidationFailure.NewWithLog(cctx.Logger(ctx).Warn(), nil, err.Error())
 	}
 	return handler(ctx, req)
-}
-
-// logFailure writes the summary line of a failed call. Log queries depend on its field names.
-func logFailure(ctx context.Context, fullMethod string, start time.Time, err error) {
-	serviceName, method, _ := strings.Cut(strings.TrimPrefix(fullMethod, "/"), "/")
-	duration := time.Since(start)
-	cctx.Logger(ctx).Info().
-		Str("grpc.service", serviceName).
-		Str("grpc.method", method).
-		Str("grpc.method_type", "unary").
-		Str("grpc.start_time", start.Format(time.RFC3339)).
-		Int64("grpc.duration_ms", duration.Milliseconds()).
-		Str("grpc.duration", duration.String()).
-		Str("grpc.code", "error").
-		Str("grpc.error", err.Error()).
-		Send()
 }

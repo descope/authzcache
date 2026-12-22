@@ -1,6 +1,6 @@
 # Solution Goal and Assumptions
 1. authz-cache will be deployed inside a client's cluster, which might not be open to inbound web traffic but must allow for external calls to descope
-2. client will set an env flag to tell the descope SDK to communicate with authz-cache for "check" calls instead of going directly to descope servers. The supported protocols will be grpc & http (no need for https for in-cluster communication)
+2. client will set an env flag to tell the descope SDK to communicate with authz-cache for "check" calls instead of going directly to descope servers. The supported protocol will be http (no need for https for in-cluster communication)
 3. authz-cache should be kept as small and simple as possible since it must be re-deployed by clients for version upgrades.
 4. the MVP version will hold the entire cache in memory, given that our largest client has "only" 1 million relations in the DB, which should fit in about 500MB of memory
 5. a longer term solution might need to be more robust, with a capability to offload data to some SQLite style DB and with reduced latency which could be acheived by replacing the polling with some pub/sub solution.

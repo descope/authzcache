@@ -24,6 +24,7 @@ import (
 var (
 	cfRayRegex          = regexp.MustCompile(`^[0-9a-f]{16}-[A-Z]{3}$`)
 	nginxRequestIDRegex = regexp.MustCompile(`^[0-9a-f]{32}$`)
+	projectIDRegex      = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 )
 
 // Run serves the API until ctx ends, then lets the running requests finish
@@ -186,6 +187,9 @@ func projectIDFromToken(authorization string) string {
 	projectID, _, hasKey := strings.Cut(parts[1], ":")
 	if !hasKey && len(projectID) >= 70 && projectID[0] == 'K' {
 		return "" // an access key without a project ID, which must not reach the logs
+	}
+	if !projectIDRegex.MatchString(projectID) {
+		return ""
 	}
 	return projectID
 }

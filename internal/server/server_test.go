@@ -90,7 +90,6 @@ func TestEveryMethod(t *testing.T) {
 			assert.Contains(t, w.Body.String(), `"errorCode":"E010008"`)
 			assert.NotContains(t, w.Body.String(), "boom")
 			assert.Contains(t, logs, `"recovery_panic":"boom"`)
-			assert.Contains(t, logs, `"grpc.code":"error"`)
 		})
 	}
 }
@@ -148,6 +147,15 @@ func TestProjectIDFromToken(t *testing.T) {
 		"Bearer P1:" + accessKey:    "P1",
 		"Bearer " + accessKey:       "unknown", // the key must not be used as an ID, IDs are logged
 		"Bearer P1:key Bearer P2:k": "unknown",
+		// only letters, digits, - and _ are part of an ID, it is used in URLs
+		"Bearer P/1:k":   "unknown",
+		"Bearer P?1:k":   "unknown",
+		"Bearer P#1:k":   "unknown",
+		"Bearer P@1:k":   "unknown",
+		"Bearer P.1:k":   "unknown",
+		"Bearer P\t1:k":  "unknown",
+		"Bearer P\xe9:k": "unknown",
+		"Bearer P_1-a:k": "P_1-a",
 	} {
 		t.Run(authorization, func(t *testing.T) {
 			_, logs := send(t, func(ctx context.Context) error {
