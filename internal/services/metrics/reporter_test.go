@@ -12,6 +12,7 @@ import (
 
 	"github.com/descope/authzcache/internal/services/caches"
 	"github.com/descope/backend/common/pkg/common/utils"
+	"github.com/descope/go-sdk/descope/api"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -86,6 +87,8 @@ func TestReporterSendsSameClientUUIDOnEveryReport(t *testing.T) {
 	// the backend drops values that are not valid UUIDs
 	require.NoError(t, uuid.Validate(received[0]))
 	assert.Equal(t, received[0], received[1])
+	// same ID the SDK sends when polling
+	assert.Equal(t, api.InstanceUUID(), received[0])
 }
 
 func TestReporterPostsSizesForIdleProject(t *testing.T) {
