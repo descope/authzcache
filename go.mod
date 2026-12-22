@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	cel.dev/cel-go v0.33.4
-	github.com/descope/go-sdk v1.43.1
+	github.com/descope/go-sdk v1.44.0
 	github.com/descope/protoc-gen-validate v1.6.8
 	github.com/google/gnostic v0.7.1
 	github.com/google/uuid v1.6.0
