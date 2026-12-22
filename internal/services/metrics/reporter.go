@@ -12,6 +12,7 @@ import (
 	cconfig "github.com/descope/backend/common/pkg/common/config"
 	cctx "github.com/descope/backend/common/pkg/common/context"
 	"github.com/descope/backend/common/pkg/common/utils"
+	"github.com/google/uuid"
 )
 
 const (
@@ -19,6 +20,9 @@ const (
 	defaultDomainName = "descope.com"
 	defaultBaseURL    = defaultAPIPrefix + "." + defaultDomainName
 )
+
+// identifies this process in the backend's metrics logs
+var clientUUID = uuid.NewString()
 
 func baseURLForProject(projectID, customBaseURL string) string {
 	if trimmed := strings.TrimSpace(customBaseURL); trimmed != "" {
@@ -227,6 +231,7 @@ func (r *Reporter) post(ctx context.Context, projectID string, payload metricsRe
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+projectID+":"+r.managementKey)
 	req.Header.Set(cconfig.HeaderAuthzCacheGitSha, cconfig.GetGitSha())
+	req.Header.Set("x-descope-sdk-uuid", clientUUID)
 
 	resp, err := r.httpClient.Do(req)
 	if err != nil {
