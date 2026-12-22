@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	cctx "github.com/descope/backend/common/pkg/common/context"
+	"github.com/descope/authzcache/internal/cctx"
 	"github.com/descope/go-sdk/descope"
 	"github.com/stretchr/testify/require"
 )

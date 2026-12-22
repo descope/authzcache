@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/descope/authzcache/internal/cctx"
 	"github.com/descope/authzcache/internal/config"
 	"github.com/descope/authzcache/internal/services/caches"
-	cctx "github.com/descope/backend/common/pkg/common/context"
 )
 
 const (

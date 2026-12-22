@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"cel.dev/cel-go/cel"
+	"github.com/descope/authzcache/internal/cctx"
 	se "github.com/descope/authzcache/pkg/authzcache/errors"
 	"github.com/descope/authzcache/pkg/descopecel"
-	cctx "github.com/descope/backend/common/pkg/common/context"
 	"github.com/descope/go-sdk/descope"
 	exprpb "google.golang.org/genproto/googleapis/api/expr/v1alpha1"
 	"google.golang.org/protobuf/proto"
@@ -31,7 +31,7 @@ type CompiledCondition struct {
 func Compile(ctx context.Context, c *descope.FGACondition) (*CompiledCondition, error) {
 	if len(c.CheckedExpr) == 0 {
 		cctx.Logger(ctx).Error().Str("condition", c.Name).Msg("Edge CEL condition has no checked expression, cannot compile")
-		return nil, se.CELConditionCompile.New(ctx, "Condition has no checked expression")
+		return nil, se.CELConditionCompile.New("Condition has no checked expression")
 	}
 	env, err := cel.NewEnv(descopecel.EnvOptions()...)
 	if err != nil {

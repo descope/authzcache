@@ -1,7 +1,6 @@
 package remote
 
 import (
-	"context"
 	"os"
 	"strings"
 
@@ -18,7 +17,7 @@ var managementKey = strings.Trim(os.Getenv(descope.EnvironmentVariableManagement
 
 func NewDescopeClientWithProjectID(projectID string, loggerInstance logger.LoggerInterface) (sdk.Management, error) {
 	if projectID == "" {
-		return nil, se.UnknownProject.New(context.Background(), "projectID is empty")
+		return nil, se.UnknownProject.New("projectID is empty")
 	}
 	descopeClient, err := client.NewWithConfig(&client.Config{
 		ProjectID:            projectID,

@@ -7,8 +7,6 @@
 package v1
 
 import (
-	_ "github.com/descope/protoc-gen-mocker/mocker"
-	_ "github.com/descope/protoc-gen-validate/proto"
 	_ "github.com/google/gnostic/openapiv3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -28,7 +26,7 @@ var File_authzcache_proto protoreflect.FileDescriptor
 
 const file_authzcache_proto_rawDesc = "" +
 	"\n" +
-	"\x10authzcache.proto\x12\bauthzcv1\x1a\x1cgoogle/api/annotations.proto\x1a\fmocker.proto\x1a\x1bopenapiv3/annotations.proto\x1a\x0evalidate.proto\x1a\tfga.proto2\xe2\f\n" +
+	"\x10authzcache.proto\x12\bauthzcv1\x1a\x1cgoogle/api/annotations.proto\x1a\x1bopenapiv3/annotations.proto\x1a\tfga.proto2\xe2\f\n" +
 	"\n" +
 	"AuthzCache\x12\x85\x02\n" +
 	"\x0fCreateFGASchema\x12\x1d.authzv1.SaveDSLSchemaRequest\x1a\x1e.authzv1.SaveDSLSchemaResponse\"\xb2\x01\xbaG\x90\x01\x12\x1bCreate the given FGA Schema\x1a\x1cCreate the given FGA Schema.*\x0fCreateFGASchemaZ\x1a\n" +
@@ -60,7 +58,7 @@ const file_authzcache_proto_rawDesc = "" +
 	"\x18\n" +
 	"\x14AuthProjectIdMgmtKey\x12\x00j\x16\n" +
 	"\rx-publishYaml\x12\x05\x12\x03fgaj\x0e\n" +
-	"\ax-order\x12\x03\x12\x016\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/v1/mgmt/authz/re/targetallBw\xba~=\b\x01\"\fgrpcauthzcv1*\x10authzcacheclient2\x19pkg/authzcache/test/mocksZ5github.com/descope/authzcache/pkg/authzcache/proto/v1b\x06proto3"
+	"\ax-order\x12\x03\x12\x016\x82\xd3\xe4\x93\x02 :\x01*\"\x1b/v1/mgmt/authz/re/targetallB7Z5github.com/descope/authzcache/pkg/authzcache/proto/v1b\x06proto3"
 
 var file_authzcache_proto_goTypes = []any{
 	(*SaveDSLSchemaRequest)(nil),        // 0: authzv1.SaveDSLSchemaRequest

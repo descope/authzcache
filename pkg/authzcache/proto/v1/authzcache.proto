@@ -2,20 +2,11 @@ syntax = "proto3";
 package authzcv1;
 
 import "google/api/annotations.proto";
-import "mocker.proto";
 import "openapiv3/annotations.proto";
-import "validate.proto";
 import "fga.proto";
 
 
 option go_package = "github.com/descope/authzcache/pkg/authzcache/proto/v1";
-
-option (mocker) = {
-	enabled: true
-	import_name: "grpcauthzcv1"
-	output_path: "pkg/authzcache/test/mocks"
-	output_file: "authzcacheclient"
-};
 
 service AuthzCache {
   rpc CreateFGASchema(authzv1.SaveDSLSchemaRequest) returns(authzv1.SaveDSLSchemaResponse) {
