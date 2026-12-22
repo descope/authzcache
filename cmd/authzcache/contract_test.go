@@ -584,6 +584,15 @@ func TestContractTLS(t *testing.T) {
 	assert.Equal(t, http.StatusOK, res.status, res.body)
 	assert.NoError(t, serverCommand(t.Context(), s.env, "--healthz").Run())
 
+	// the configured certificate is served, and is valid for the server's address
+	certPEM, err := os.ReadFile(certFile) // #nosec G304 -- created by this test
+	require.NoError(t, err)
+	trusted := x509.NewCertPool()
+	require.True(t, trusted.AppendCertsFromPEM(certPEM))
+	conn, err := tls.Dial("tcp", strings.TrimPrefix(s.url, "https://"), &tls.Config{RootCAs: trusted, MinVersion: tls.VersionTLS12})
+	require.NoError(t, err)
+	_ = conn.Close()
+
 	// plain HTTP is refused
 	plain, err := http.Get(strings.Replace(s.url, "https", "http", 1) + "/livez")
 	require.NoError(t, err)
@@ -813,7 +822,13 @@ func TestContractShutdown(t *testing.T) {
 		_ = res.Body.Close()
 		inFlight <- res.StatusCode
 	}()
-	<-started
+	select {
+	case <-started:
+	case status := <-inFlight:
+		require.FailNowf(t, "request finished before reaching Descope", "status %d", status)
+	case <-time.After(10 * time.Second):
+		require.FailNow(t, "request did not reach Descope")
+	}
 
 	require.NoError(t, s.cmd.Process.Signal(syscall.SIGTERM))
 
