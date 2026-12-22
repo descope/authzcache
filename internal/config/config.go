@@ -1,7 +1,8 @@
 package config
 
 import (
-	cconfig "github.com/descope/backend/common/pkg/common/config"
+	"os"
+	"strconv"
 )
 
 const (
@@ -11,7 +12,10 @@ const (
 	ConfigKeyPurgeCooldownWindowInMinutes        = "AUTHZCACHE_PURGE_COOLDOWN_WINDOW_IN_MINUTES"
 	ConfigKeyCELEvalTimeoutInMillis              = "AUTHZCACHE_CEL_EVAL_TIMEOUT_IN_MILLIS" // wall-clock backstop per condition eval, default 1000ms
 	ConfigKeySDKDebugLog                         = "AUTHZCACHE_SDK_DEBUG_LOG"              // TRUE/FALSE, default is FALSE
+	ConfigKeyGitSha                              = "GIT_SHA"                               // set by the Docker build
 	MetricsKeyResourceServiceName                = "service_name"
+
+	HeaderGitSha = "x-descope-authzcache-git-sha" // tells Descope which authzcache version is calling
 
 	// Lookup cache configuration
 	ConfigKeyLookupCacheEnabled        = "AUTHZCACHE_LOOKUP_CACHE_ENABLED"          // TRUE/FALSE, default is TRUE
@@ -27,76 +31,114 @@ const (
 	ConfigKeyMetricsEndpointPort            = "AUTHZCACHE_METRICS_ENDPOINT_PORT"              // default is 9189
 
 	// HTTP gateway configuration
+	ConfigKeyHTTPHost                     = "HTTP_HOST"                                // default is 127.0.0.1, reachable only from the same host
+	ConfigKeyHTTPWriteTimeout             = "HTTP_GATEWAY_WRITE_TIMEOUT"               // #nosec G101 -- not a credential; used when the authzcache specific timeout is not set
+	ConfigKeyGracefulShutdownDrainTimeout = "GRACEFUL_SHUTDOWN_DRAIN_TIMEOUT"          // max seconds to wait for running requests at shutdown, default is no limit
 	ConfigKeyGatewayWriteTimeoutInSeconds = "AUTHZCACHE_HTTP_WRITE_TIMEOUT_IN_SECONDS" // gateway response-write timeout; default 30, the node-sdk cache-abort ceiling
 )
 
 func GetDirectRelationCacheSizePerProject() int {
-	return cconfig.GetIntOrProvidedLocal(ConfigKeyDirectRelationCacheSizePerProject, 1_000_000)
+	return getInt(ConfigKeyDirectRelationCacheSizePerProject, 1_000_000)
 }
 
 func GetIndirectRelationCacheSizePerProject() int {
-	return cconfig.GetIntOrProvidedLocal(ConfigKeyIndirectRelationCacheSizePerProject, 1_000_000)
+	return getInt(ConfigKeyIndirectRelationCacheSizePerProject, 1_000_000)
 }
 
 func GetRemotePollingIntervalInMillis() int {
-	return max(15_000, cconfig.GetIntOrProvidedLocal(ConfigKeyRemotePollingIntervalInMillis, 15_000))
+	return max(15_000, getInt(ConfigKeyRemotePollingIntervalInMillis, 15_000))
 }
 
 func GetCELEvalTimeoutInMillis() int {
-	return max(1, cconfig.GetIntOrProvidedLocal(ConfigKeyCELEvalTimeoutInMillis, 1000))
+	return max(1, getInt(ConfigKeyCELEvalTimeoutInMillis, 1000))
 }
 
 func GetSDKDebugLog() bool {
-	return cconfig.GetBoolOrProvidedLocal(ConfigKeySDKDebugLog, false)
+	return getBool(ConfigKeySDKDebugLog, false)
 }
 
 func GetPurgeCooldownWindowInMinutes() int {
-	return max(0, cconfig.GetIntOrProvidedLocal(ConfigKeyPurgeCooldownWindowInMinutes, 0))
+	return max(0, getInt(ConfigKeyPurgeCooldownWindowInMinutes, 0))
 }
 
 func GetLookupCacheEnabled() bool {
-	return cconfig.GetBoolOrProvidedLocal(ConfigKeyLookupCacheEnabled, true)
+	return getBool(ConfigKeyLookupCacheEnabled, true)
 }
 
 func GetLookupCacheSizePerProject() int {
-	return cconfig.GetIntOrProvidedLocal(ConfigKeyLookupCacheSizePerProject, 10_000)
+	return getInt(ConfigKeyLookupCacheSizePerProject, 10_000)
 }
 
 func GetLookupCacheTTLInSeconds() int {
-	return max(1, cconfig.GetIntOrProvidedLocal(ConfigKeyLookupCacheTTLInSeconds, 60))
+	return max(1, getInt(ConfigKeyLookupCacheTTLInSeconds, 60))
 }
 
 func GetLookupCacheMaxResultSize() int {
-	return cconfig.GetIntOrProvidedLocal(ConfigKeyLookupCacheMaxResultSize, 1000)
+	return getInt(ConfigKeyLookupCacheMaxResultSize, 1000)
 }
 
 func GetMetricsReportEnabled() bool {
-	return cconfig.GetBoolOrProvidedLocal(ConfigKeyMetricsReportEnabled, true)
+	return getBool(ConfigKeyMetricsReportEnabled, true)
 }
 
 func GetMetricsLogsEnabled() bool {
-	return cconfig.GetBoolOrProvidedLocal(ConfigKeyMetricsLogsEnabled, false)
+	return getBool(ConfigKeyMetricsLogsEnabled, false)
 }
 
 func GetMetricsEndpointEnabled() bool {
-	return cconfig.GetBoolOrProvidedLocal(ConfigKeyMetricsEndpointEnabled, false)
+	return getBool(ConfigKeyMetricsEndpointEnabled, false)
 }
 
 func GetMetricsEndpointPort() int {
-	return cconfig.GetIntOrProvidedLocal(ConfigKeyMetricsEndpointPort, 9189)
+	return getInt(ConfigKeyMetricsEndpointPort, 9189)
 }
 
 func GetMetricsReportIntervalInSeconds() int {
-	return max(10, cconfig.GetIntOrProvidedLocal(ConfigKeyMetricsReportIntervalInSeconds, 60))
+	return max(10, getInt(ConfigKeyMetricsReportIntervalInSeconds, 60))
 }
 
 func GetGatewayWriteTimeoutInSeconds() int {
 	// AUTHZCACHE override wins; else the shared HTTP_GATEWAY_WRITE_TIMEOUT; else 30 (the node-sdk cache-abort ceiling)
-	if v := cconfig.GetIntOrProvidedLocal(ConfigKeyGatewayWriteTimeoutInSeconds, 0); v > 0 {
+	if v := getInt(ConfigKeyGatewayWriteTimeoutInSeconds, 0); v > 0 {
 		return v
 	}
-	if v := cconfig.GetIntOrProvidedLocal(cconfig.ConfigKeyHTTPWriteTimeout, 0); v > 0 {
+	if v := getInt(ConfigKeyHTTPWriteTimeout, 0); v > 0 {
 		return v
 	}
 	return 30
+}
+
+func GetHTTPHost() string {
+	return getString(ConfigKeyHTTPHost, "127.0.0.1")
+}
+
+func GetGracefulShutdownDrainTimeoutInSeconds() int {
+	return getInt(ConfigKeyGracefulShutdownDrainTimeout, 0)
+}
+
+func GetGitSha() string {
+	return os.Getenv(ConfigKeyGitSha)
+}
+
+func getString(key, defaultValue string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return defaultValue
+}
+
+// getInt returns the default for a missing or invalid value
+func getInt(key string, defaultValue int) int {
+	if v, err := strconv.Atoi(os.Getenv(key)); err == nil {
+		return v
+	}
+	return defaultValue
+}
+
+// getBool returns the default for a missing or invalid value
+func getBool(key string, defaultValue bool) bool {
+	if v, err := strconv.ParseBool(os.Getenv(key)); err == nil {
+		return v
+	}
+	return defaultValue
 }

@@ -45,7 +45,7 @@ func serve() {
 		[]server.RegisterGRPCFunc{
 			func(ctx context.Context, s *grpc.Server) error {
 				cctx.Logger(ctx).Info().
-					Str("git_sha", cconfig.GetGitSha()).
+					Str("git_sha", config.GetGitSha()).
 					Msg("Starting authzcache")
 				//authz cache service init
 				as, err := services.New(ctx, caches.NewProjectAuthzCache, remote.NewDescopeClientWithProjectID, collector)
