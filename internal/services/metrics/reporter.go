@@ -3,15 +3,15 @@ package metrics
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"math"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/descope/authzcache/internal/config"
 	"github.com/descope/authzcache/internal/services/caches"
-	cconfig "github.com/descope/backend/common/pkg/common/config"
 	cctx "github.com/descope/backend/common/pkg/common/context"
-	"github.com/descope/backend/common/pkg/common/utils"
 )
 
 const (
@@ -214,7 +214,7 @@ func buildPayload(api APIName, agg *AggregatedMetrics) APIMetricsPayload {
 }
 
 func (r *Reporter) post(ctx context.Context, projectID string, payload metricsRequest) error {
-	body, err := utils.Marshal(payload)
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return err
 	}
@@ -226,7 +226,7 @@ func (r *Reporter) post(ctx context.Context, projectID string, payload metricsRe
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+projectID+":"+r.managementKey)
-	req.Header.Set(cconfig.HeaderAuthzCacheGitSha, cconfig.GetGitSha())
+	req.Header.Set(config.HeaderGitSha, config.GetGitSha())
 
 	resp, err := r.httpClient.Do(req)
 	if err != nil {

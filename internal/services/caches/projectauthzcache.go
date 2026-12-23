@@ -11,8 +11,8 @@ import (
 	"github.com/descope/authzcache/internal/config"
 	edgecel "github.com/descope/authzcache/internal/services/cel"
 	cctx "github.com/descope/backend/common/pkg/common/context"
-	lru "github.com/descope/backend/common/pkg/common/utils/monitoredlru"
 	"github.com/descope/go-sdk/descope"
+	lru "github.com/hashicorp/golang-lru/v2"
 )
 
 const getModifiedLimitReachedErrorCode = "E173012"
@@ -75,11 +75,11 @@ type projectAuthzCache struct {
 	schemaCache *descope.FGASchema // schema
 
 	// relation caches
-	directRelationCache   *lru.MonitoredLRUCache[resourceTargetRelation, *cachedGrant]
+	directRelationCache   *lru.Cache[resourceTargetRelation, *cachedGrant]
 	directResourcesIndex  map[resource]map[target][]resourceTargetRelation
 	directTargetsIndex    map[target]map[resource][]resourceTargetRelation
 	directKeyComponents   map[resourceTargetRelation]keyComponents
-	indirectRelationCache *lru.MonitoredLRUCache[resourceTargetRelation, *cachedGrant]
+	indirectRelationCache *lru.Cache[resourceTargetRelation, *cachedGrant]
 
 	// edge CEL evaluation
 	compiledConditions  map[int32]*edgecel.CompiledCondition // condition ID -> compiled CEL program, from the loaded schema
@@ -87,7 +87,7 @@ type projectAuthzCache struct {
 	celEvalTimeout      time.Duration
 
 	// lookups
-	lookupCache          *lru.MonitoredLRUCache[lookupKey, *LookupCacheEntry] // lookup cache for WhoCanAccess/WhatCanTargetAccess
+	lookupCache          *lru.Cache[lookupKey, *LookupCacheEntry] // lookup cache for WhoCanAccess/WhatCanTargetAccess
 	lookupCacheEnabled   bool
 	lookupCacheTTL       time.Duration
 	lookupCacheMaxResult int
@@ -117,14 +117,14 @@ type ProjectAuthzCache interface {
 var _ ProjectAuthzCache = &projectAuthzCache{} // ensure projectAuthzCache implements ProjectAuthzCache
 
 func NewProjectAuthzCache(ctx context.Context, remoteChangesChecker RemoteChangesChecker) (ProjectAuthzCache, error) {
-	indirectRelationCache, err := lru.New[resourceTargetRelation, *cachedGrant](config.GetIndirectRelationCacheSizePerProject(), "authz-indirect-relations-"+cctx.ProjectID(ctx))
+	indirectRelationCache, err := lru.New[resourceTargetRelation, *cachedGrant](config.GetIndirectRelationCacheSizePerProject())
 	if err != nil {
 		return nil, err // notest
 	}
 	lookupCacheEnabled := config.GetLookupCacheEnabled()
-	var lookupCache *lru.MonitoredLRUCache[lookupKey, *LookupCacheEntry]
+	var lookupCache *lru.Cache[lookupKey, *LookupCacheEntry]
 	if lookupCacheEnabled {
-		lookupCache, err = lru.New[lookupKey, *LookupCacheEntry](config.GetLookupCacheSizePerProject(), "authz-lookup-"+cctx.ProjectID(ctx))
+		lookupCache, err = lru.New[lookupKey, *LookupCacheEntry](config.GetLookupCacheSizePerProject())
 		if err != nil {
 			return nil, err // notest
 		}
@@ -146,7 +146,7 @@ func NewProjectAuthzCache(ctx context.Context, remoteChangesChecker RemoteChange
 			purgeCooldownWindow:   time.Minute * time.Duration(config.GetPurgeCooldownWindowInMinutes()),
 		},
 	}
-	directRelationCache, err := lru.NewWithEvict[resourceTargetRelation, *cachedGrant](config.GetDirectRelationCacheSizePerProject(), "authz-direct-relations-"+cctx.ProjectID(ctx), pc.removeIndexOnCacheEviction)
+	directRelationCache, err := lru.NewWithEvict[resourceTargetRelation, *cachedGrant](config.GetDirectRelationCacheSizePerProject(), pc.removeIndexOnCacheEviction)
 	if err != nil {
 		return nil, err // notest
 	}
@@ -176,7 +176,7 @@ func (pc *projectAuthzCache) CheckRelations(ctx context.Context, relations []*de
 	pc.mutex.RLock()
 	defer pc.mutex.RUnlock()
 	for i, r := range relations {
-		grant, direct, ok := pc.getCachedGrant(ctx, r)
+		grant, direct, ok := pc.getCachedGrant(r)
 		if !ok {
 			unchecked = append(unchecked, r)
 			continue
@@ -201,12 +201,12 @@ func (pc *projectAuthzCache) CheckRelations(ctx context.Context, relations []*de
 
 // getCachedGrant returns the cached grant for r, preferring the direct cache over the indirect cache.
 // The second return reports whether the hit was a direct grant.
-func (pc *projectAuthzCache) getCachedGrant(ctx context.Context, r *descope.FGARelation) (grant *cachedGrant, direct bool, ok bool) {
+func (pc *projectAuthzCache) getCachedGrant(r *descope.FGARelation) (grant *cachedGrant, direct bool, ok bool) {
 	k := key(r)
-	if grant, ok := pc.directRelationCache.Get(ctx, k); ok {
+	if grant, ok := pc.directRelationCache.Get(k); ok {
 		return grant, true, true
 	}
-	if grant, ok := pc.indirectRelationCache.Get(ctx, k); ok {
+	if grant, ok := pc.indirectRelationCache.Get(k); ok {
 		return grant, false, true
 	}
 	return nil, false, false
@@ -239,7 +239,7 @@ func (pc *projectAuthzCache) UpdateCacheWithSchema(ctx context.Context, schema *
 	defer pc.mutex.Unlock()
 	pc.setSchema(ctx, schema)
 	// on schema update, we need to purge all relations
-	pc.purgeRelationCaches(ctx)
+	pc.purgeRelationCaches()
 }
 
 func (pc *projectAuthzCache) EnsureSchemaLoaded(ctx context.Context, schema *descope.FGASchema) {
@@ -271,29 +271,29 @@ func (pc *projectAuthzCache) setSchema(ctx context.Context, schema *descope.FGAS
 	pc.compiledConditions = compiled
 }
 
-func (pc *projectAuthzCache) UpdateCacheWithAddedRelations(ctx context.Context, relations []*descope.FGARelation) {
+func (pc *projectAuthzCache) UpdateCacheWithAddedRelations(_ context.Context, relations []*descope.FGARelation) {
 	if len(relations) == 0 {
 		return
 	}
 	pc.mutex.Lock()
 	defer pc.mutex.Unlock()
-	pc.indirectRelationCache.Purge(ctx) // added (direct) relations can change the result of indirect checks, so we must purge all indirect relations
+	pc.indirectRelationCache.Purge() // added (direct) relations can change the result of indirect checks, so we must purge all indirect relations
 	for _, r := range relations {
-		pc.removeDirectRelationsByResourceAndTarget(ctx, r)
-		pc.addToLookupCache(ctx, r)
+		pc.removeDirectRelationsByResourceAndTarget(r)
+		pc.addToLookupCache(r)
 	}
 }
 
-func (pc *projectAuthzCache) UpdateCacheWithDeletedRelations(ctx context.Context, relations []*descope.FGARelation) {
+func (pc *projectAuthzCache) UpdateCacheWithDeletedRelations(_ context.Context, relations []*descope.FGARelation) {
 	if len(relations) == 0 {
 		return
 	}
 	pc.mutex.Lock()
 	defer pc.mutex.Unlock()
-	pc.indirectRelationCache.Purge(ctx) // deleted (direct) relations can change the result of indirect checks, so we must purge all indirect relations
+	pc.indirectRelationCache.Purge() // deleted (direct) relations can change the result of indirect checks, so we must purge all indirect relations
 	// Lookup cache not purged: candidate filtering verifies each candidate via CheckRelation
 	for _, r := range relations {
-		pc.removeDirectRelationsByResourceAndTarget(ctx, r)
+		pc.removeDirectRelationsByResourceAndTarget(r)
 	}
 }
 
@@ -335,9 +335,9 @@ func (pc *projectAuthzCache) UpdateCacheWithChecks(ctx context.Context, sdkCheck
 			grant.cond = &conditionalCert{trueConds: c.Info.TrueConditions, falseConds: c.Info.FalseConditions}
 		}
 		if c.Info.Direct {
-			pc.addDirectRelation(ctx, c.Relation, grant)
+			pc.addDirectRelation(c.Relation, grant)
 		} else {
-			pc.addIndirectRelation(ctx, c.Relation, grant)
+			pc.addIndirectRelation(c.Relation, grant)
 		}
 	}
 }
@@ -406,13 +406,13 @@ func (pc *projectAuthzCache) updateCacheWithRemotePolling(ctx context.Context) {
 		return
 	}
 	cctx.Logger(ctx).Debug().Msg(fmt.Sprintf("Remote changes found, Resources: %v, Targets: %v, updating caches", remoteChanges.Resources, remoteChanges.Targets))
-	pc.indirectRelationCache.Purge(ctx)
+	pc.indirectRelationCache.Purge()
 	// Lookup cache not purged: candidate filtering verifies each candidate via CheckRelation
 	for _, r := range remoteChanges.Resources {
-		pc.removeDirectRelationsByResource(ctx, resource(r))
+		pc.removeDirectRelationsByResource(resource(r))
 	}
 	for _, t := range remoteChanges.Targets {
-		pc.removeDirectRelationsByTarget(ctx, target(t))
+		pc.removeDirectRelationsByTarget(target(t))
 	}
 }
 
@@ -421,7 +421,7 @@ func (pc *projectAuthzCache) remotePollStart(ctx context.Context) (time.Time, bo
 	pc.mutex.Lock()
 	defer pc.mutex.Unlock()
 	// in case of no cached relations, we skip the server call but invalidate the schema cache to make sure we don't miss schema changes
-	if noRelations := pc.directRelationCache.Len(ctx) == 0 && pc.indirectRelationCache.Len(ctx) == 0; noRelations {
+	if noRelations := pc.directRelationCache.Len() == 0 && pc.indirectRelationCache.Len() == 0; noRelations {
 		pc.remoteChanges.lastPollTime = time.Now()
 		pc.setSchema(ctx, nil)
 		cctx.Logger(ctx).Debug().Msg("No cached relations, skipping remote changes check")
@@ -430,9 +430,9 @@ func (pc *projectAuthzCache) remotePollStart(ctx context.Context) (time.Time, bo
 	return pc.remoteChanges.lastPollTime, true
 }
 
-func (pc *projectAuthzCache) addDirectRelation(ctx context.Context, r *descope.FGARelation, grant *cachedGrant) {
+func (pc *projectAuthzCache) addDirectRelation(r *descope.FGARelation, grant *cachedGrant) {
 	key := key(r)
-	pc.directRelationCache.Add(ctx, key, grant)
+	pc.directRelationCache.Add(key, grant)
 	resource := resource(r.Resource)
 	target := target(r.Target)
 	pc.directKeyComponents[key] = keyComponents{r: resource, t: target}
@@ -456,31 +456,31 @@ func (pc *projectAuthzCache) addKeyToDirectTargetIndex(k resourceTargetRelation,
 	}
 }
 
-func (pc *projectAuthzCache) addIndirectRelation(ctx context.Context, r *descope.FGARelation, grant *cachedGrant) {
+func (pc *projectAuthzCache) addIndirectRelation(r *descope.FGARelation, grant *cachedGrant) {
 	key := key(r)
-	pc.indirectRelationCache.Add(ctx, key, grant)
+	pc.indirectRelationCache.Add(key, grant)
 }
 
-func (pc *projectAuthzCache) removeDirectRelationsByResourceAndTarget(ctx context.Context, r *descope.FGARelation) {
-	pc.removeDirectRelationsByResource(ctx, resource(r.Resource))
-	pc.removeDirectRelationsByTarget(ctx, target(r.Target))
+func (pc *projectAuthzCache) removeDirectRelationsByResourceAndTarget(r *descope.FGARelation) {
+	pc.removeDirectRelationsByResource(resource(r.Resource))
+	pc.removeDirectRelationsByTarget(target(r.Target))
 }
 
-func (pc *projectAuthzCache) removeDirectRelationsByResource(ctx context.Context, r resource) {
+func (pc *projectAuthzCache) removeDirectRelationsByResource(r resource) {
 	targetsToKeys := pc.directResourcesIndex[r]
 	for _, keys := range targetsToKeys {
 		for _, k := range keys {
-			pc.directRelationCache.Remove(ctx, k)
+			pc.directRelationCache.Remove(k)
 		}
 	}
 	delete(pc.directResourcesIndex, r)
 }
 
-func (pc *projectAuthzCache) removeDirectRelationsByTarget(ctx context.Context, t target) {
+func (pc *projectAuthzCache) removeDirectRelationsByTarget(t target) {
 	resourcesToKeys := pc.directTargetsIndex[t]
 	for _, keys := range resourcesToKeys {
 		for _, k := range keys {
-			pc.directRelationCache.Remove(ctx, k)
+			pc.directRelationCache.Remove(k)
 		}
 	}
 	delete(pc.directTargetsIndex, t)
@@ -544,19 +544,19 @@ func (pc *projectAuthzCache) removeIndexOnCacheEviction(key resourceTargetRelati
 // must be called while holding the mutex
 func (pc *projectAuthzCache) purgeAllCaches(ctx context.Context) {
 	pc.setSchema(ctx, nil)
-	pc.purgeRelationCaches(ctx)
+	pc.purgeRelationCaches()
 	// since all caches were purged, we can update the last poll time to the current time
 	pc.remoteChanges.lastPollTime = time.Now()
 }
 
-func (pc *projectAuthzCache) purgeRelationCaches(ctx context.Context) {
+func (pc *projectAuthzCache) purgeRelationCaches() {
 	pc.directResourcesIndex = make(map[resource]map[target][]resourceTargetRelation)
 	pc.directTargetsIndex = make(map[target]map[resource][]resourceTargetRelation)
 	pc.directKeyComponents = make(map[resourceTargetRelation]keyComponents)
-	pc.directRelationCache.Purge(ctx)
-	pc.indirectRelationCache.Purge(ctx)
+	pc.directRelationCache.Purge()
+	pc.indirectRelationCache.Purge()
 	if pc.lookupCache != nil {
-		pc.lookupCache.Purge(ctx)
+		pc.lookupCache.Purge()
 	}
 }
 
@@ -614,14 +614,14 @@ func whatCanTargetAccessKey(target string) lookupKey {
 	return lookupKey("wcta:" + target)
 }
 
-func (pc *projectAuthzCache) GetWhoCanAccessCached(ctx context.Context, resource, relationDefinition, namespace string) ([]string, bool) {
+func (pc *projectAuthzCache) GetWhoCanAccessCached(_ context.Context, resource, relationDefinition, namespace string) ([]string, bool) {
 	if !pc.lookupCacheEnabled || pc.lookupCache == nil {
 		return nil, false
 	}
 	pc.mutex.RLock()
 	defer pc.mutex.RUnlock()
 	key := whoCanAccessKey(resource, relationDefinition, namespace)
-	entry, ok := pc.lookupCache.Get(ctx, key)
+	entry, ok := pc.lookupCache.Get(key)
 	if !ok {
 		return nil, false
 	}
@@ -643,21 +643,21 @@ func (pc *projectAuthzCache) SetWhoCanAccessCached(ctx context.Context, resource
 	defer pc.mutex.Unlock()
 	key := whoCanAccessKey(resource, relationDefinition, namespace)
 	now := time.Now()
-	pc.lookupCache.Add(ctx, key, &LookupCacheEntry{
+	pc.lookupCache.Add(key, &LookupCacheEntry{
 		Results:   targets,
 		CachedAt:  now,
 		ExpiresAt: now.Add(pc.lookupCacheTTL),
 	})
 }
 
-func (pc *projectAuthzCache) GetWhatCanTargetAccessCached(ctx context.Context, target string) ([]*descope.AuthzRelation, bool) {
+func (pc *projectAuthzCache) GetWhatCanTargetAccessCached(_ context.Context, target string) ([]*descope.AuthzRelation, bool) {
 	if !pc.lookupCacheEnabled || pc.lookupCache == nil {
 		return nil, false
 	}
 	pc.mutex.RLock()
 	defer pc.mutex.RUnlock()
 	key := whatCanTargetAccessKey(target)
-	entry, ok := pc.lookupCache.Get(ctx, key)
+	entry, ok := pc.lookupCache.Get(key)
 	if !ok {
 		return nil, false
 	}
@@ -694,7 +694,7 @@ func (pc *projectAuthzCache) SetWhatCanTargetAccessCached(ctx context.Context, t
 		results[i] = r.Resource + "|" + r.RelationDefinition + "|" + r.Namespace
 	}
 	now := time.Now()
-	pc.lookupCache.Add(ctx, key, &LookupCacheEntry{
+	pc.lookupCache.Add(key, &LookupCacheEntry{
 		Results:   results,
 		CachedAt:  now,
 		ExpiresAt: now.Add(pc.lookupCacheTTL),
@@ -702,13 +702,13 @@ func (pc *projectAuthzCache) SetWhatCanTargetAccessCached(ctx context.Context, t
 }
 
 // Stats skips pc.mutex so a slow remote poll doesn't block it; the LRUs lock themselves.
-func (pc *projectAuthzCache) Stats(ctx context.Context) Stats {
+func (pc *projectAuthzCache) Stats(_ context.Context) Stats {
 	s := Stats{
-		DirectEntries:   pc.directRelationCache.Len(ctx),
-		IndirectEntries: pc.indirectRelationCache.Len(ctx),
+		DirectEntries:   pc.directRelationCache.Len(),
+		IndirectEntries: pc.indirectRelationCache.Len(),
 	}
 	if pc.lookupCache != nil {
-		s.LookupEntries = pc.lookupCache.Len(ctx)
+		s.LookupEntries = pc.lookupCache.Len()
 	}
 	return s
 }
@@ -719,24 +719,24 @@ func (pc *projectAuthzCache) InvalidateLookupCache(ctx context.Context) {
 	}
 	pc.mutex.Lock()
 	defer pc.mutex.Unlock()
-	pc.lookupCache.Purge(ctx)
+	pc.lookupCache.Purge()
 	cctx.Logger(ctx).Info().Msg("Lookup cache invalidated")
 }
 
 // addToLookupCache adds a direct relation to existing lookup cache entries.
 // Must be called while holding the mutex.
-func (pc *projectAuthzCache) addToLookupCache(ctx context.Context, r *descope.FGARelation) {
+func (pc *projectAuthzCache) addToLookupCache(r *descope.FGARelation) {
 	if !pc.lookupCacheEnabled || pc.lookupCache == nil {
 		return
 	}
 	wcaKey := whoCanAccessKey(r.Resource, r.Relation, r.ResourceType)
-	if entry, ok := pc.lookupCache.Get(ctx, wcaKey); ok && time.Now().Before(entry.ExpiresAt) {
+	if entry, ok := pc.lookupCache.Get(wcaKey); ok && time.Now().Before(entry.ExpiresAt) {
 		if !slices.Contains(entry.Results, r.Target) {
 			entry.Results = append(entry.Results, r.Target)
 		}
 	}
 	wctaKey := whatCanTargetAccessKey(r.Target)
-	if entry, ok := pc.lookupCache.Get(ctx, wctaKey); ok && time.Now().Before(entry.ExpiresAt) {
+	if entry, ok := pc.lookupCache.Get(wctaKey); ok && time.Now().Before(entry.ExpiresAt) {
 		newResult := r.Resource + "|" + r.Relation + "|" + r.ResourceType
 		if !slices.Contains(entry.Results, newResult) {
 			entry.Results = append(entry.Results, newResult)
