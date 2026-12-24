@@ -4,11 +4,11 @@ go 1.27.5
 
 require (
 	cel.dev/cel-go v0.33.4
-	github.com/descope/backend v0.0.0-20261222203504-a39b234c4e28
+	github.com/descope/backend v0.0.0-20261224170121-658da5fe7b00
 	github.com/descope/go-sdk v1.44.0
 	github.com/descope/golang-lru v0.5.5-0.20220516120313-0c580df2ac14
 	github.com/descope/protoc-gen-mocker v1.0.1-0.20261208033921-feab882ac6c8
-	github.com/descope/protoc-gen-validate v1.6.8
+	github.com/descope/protoc-gen-validate v1.6.10
 	github.com/google/gnostic v0.7.1
 	github.com/google/uuid v1.6.0
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0
