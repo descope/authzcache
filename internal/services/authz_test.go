@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sync/atomic"
 	"testing"
@@ -925,7 +924,7 @@ func TestLookups_WildcardSchemaIsNotServedFromLookupCache(t *testing.T) {
 		"wildcard with spaces": {humanType: "User : *", repeatedResult: 1},
 		// 0 shows that the cached candidate went through the "*" re-check
 		"no wildcard":         {humanType: "User", repeatedResult: 0},
-		"schema load failure": {humanType: "User:*", loadErr: errors.New("backend down"), repeatedResult: 0},
+		"schema load failure": {humanType: "User:*", loadErr: context.DeadlineExceeded, repeatedResult: 0},
 	}
 	for lookupName, lookup := range lookups {
 		for name, tc := range tests {
