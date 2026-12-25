@@ -207,6 +207,15 @@ func (a *authzCache) WhoCanAccess(ctx context.Context, resource, relationDefinit
 	if err != nil {
 		return nil, err // notest
 	}
+	// context-dependent answers are never cached
+	if len(extraContext) > 0 {
+		targets, err := mgmtSDK.Authz().WhoCanAccessWithContext(ctx, resource, relationDefinition, namespace, extraContext)
+		if err != nil {
+			return nil, err // notest
+		}
+		a.recordMetric(ctx, metrics.APIWhoCanAccess, false, 0, 0, len(targets), start)
+		return targets, nil
+	}
 	candidates, cacheHit := projectCache.GetWhoCanAccessCached(ctx, resource, relationDefinition, namespace)
 	if cacheHit && len(candidates) > 0 {
 		verified, err := a.filterWhoCanAccessCandidates(ctx, resource, relationDefinition, namespace, candidates, extraContext)
@@ -259,6 +268,15 @@ func (a *authzCache) WhatCanTargetAccess(ctx context.Context, target string, ext
 	projectCache, mgmtSDK, err := a.getOrCreateProjectCache(ctx)
 	if err != nil {
 		return nil, err // notest
+	}
+	// context-dependent answers are never cached
+	if len(extraContext) > 0 {
+		relations, err := mgmtSDK.Authz().WhatCanTargetAccessWithContext(ctx, target, extraContext)
+		if err != nil {
+			return nil, err // notest
+		}
+		a.recordMetric(ctx, metrics.APIWhatCanTargetAccess, false, 0, 0, len(relations), start)
+		return relations, nil
 	}
 	candidates, cacheHit := projectCache.GetWhatCanTargetAccessCached(ctx, target)
 	if cacheHit && len(candidates) > 0 {
