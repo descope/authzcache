@@ -573,6 +573,7 @@ func injectAuthzMocksWithCollector(t *testing.T) (AuthzCache, *mocksmgmt.MockMan
 		return mockSDK, nil
 	}
 	mc := &mockCache{}
+	mc.GetSchemaFunc = func() *descope.FGASchema { return &descope.FGASchema{} } // loaded, no wildcard
 	mc.StartRemoteChangesPollingFunc = func(_ context.Context) {
 		mc.pollingStarted = true
 	}
@@ -924,7 +925,7 @@ func TestLookups_WildcardSchemaIsNotServedFromLookupCache(t *testing.T) {
 		"wildcard with spaces": {humanType: "User : *", repeatedResult: 1},
 		// 0 shows that the cached candidate went through the "*" re-check
 		"no wildcard":         {humanType: "User", repeatedResult: 0},
-		"schema load failure": {humanType: "User:*", loadErr: context.DeadlineExceeded, repeatedResult: 0},
+		"schema load failure": {humanType: "User:*", loadErr: context.DeadlineExceeded, repeatedResult: 1},
 	}
 	for lookupName, lookup := range lookups {
 		for name, tc := range tests {

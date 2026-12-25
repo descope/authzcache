@@ -170,14 +170,14 @@ func (a *authzCache) ensureSchemaLoaded(ctx context.Context, projectCache caches
 	projectCache.EnsureSchemaLoaded(ctx, schema)
 }
 
-// schemaHasWildcard: the "*" re-check of cached candidates denies access that depends on a `Type:*` relation
-func (a *authzCache) schemaHasWildcard(ctx context.Context, projectCache caches.ProjectAuthzCache, mgmtSDK sdk.Management) bool {
+// schemaMayHaveWildcard: the "*" re-check of cached candidates denies access that depends on a `Type:*` relation
+func (a *authzCache) schemaMayHaveWildcard(ctx context.Context, projectCache caches.ProjectAuthzCache, mgmtSDK sdk.Management) bool {
 	schema := projectCache.GetSchema()
 	if schema == nil {
 		a.ensureSchemaLoaded(ctx, projectCache, mgmtSDK)
 		schema = projectCache.GetSchema()
 	}
-	return schema != nil && wildcardRelation.MatchString(schema.Schema)
+	return schema == nil || wildcardRelation.MatchString(schema.Schema)
 }
 
 func hasCacheableConditional(checks []*descope.FGACheck) bool {
@@ -221,7 +221,7 @@ func (a *authzCache) WhoCanAccess(ctx context.Context, resource, relationDefinit
 		return nil, err // notest
 	}
 	candidates, cacheHit := projectCache.GetWhoCanAccessCached(ctx, resource, relationDefinition, namespace)
-	if cacheHit && len(candidates) > 0 && !a.schemaHasWildcard(ctx, projectCache, mgmtSDK) {
+	if cacheHit && len(candidates) > 0 && !a.schemaMayHaveWildcard(ctx, projectCache, mgmtSDK) {
 		verified, err := a.filterWhoCanAccessCandidates(ctx, resource, relationDefinition, namespace, candidates, extraContext)
 		if err != nil {
 			return nil, err // notest
@@ -274,7 +274,7 @@ func (a *authzCache) WhatCanTargetAccess(ctx context.Context, target string, ext
 		return nil, err // notest
 	}
 	candidates, cacheHit := projectCache.GetWhatCanTargetAccessCached(ctx, target)
-	if cacheHit && len(candidates) > 0 && !a.schemaHasWildcard(ctx, projectCache, mgmtSDK) {
+	if cacheHit && len(candidates) > 0 && !a.schemaMayHaveWildcard(ctx, projectCache, mgmtSDK) {
 		verified, err := a.filterWhatCanTargetAccessCandidates(ctx, target, candidates, extraContext)
 		if err != nil {
 			return nil, err // notest
