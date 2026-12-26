@@ -320,7 +320,7 @@ components:
                     minLength: 1
                 target:
                     type: string
-                    description: The target for given the relation
+                    description: The target for the given relation
                 targetNamespace:
                     type: string
                     description: The target namespace for the relation
@@ -367,6 +367,7 @@ components:
                     minLength: 1
                 targetType:
                     type: string
+                    description: Check matches `Type:*` wildcard relations on this value and does not compare it to stored tuples.
             required:
                 - resource
                 - resourceType
@@ -413,6 +414,11 @@ components:
                     description: |-
                         Optional flat key-value context for evaluating ABAC conditions and facts. Relations gated by a
                          condition are returned only when this context satisfies it (same semantics as Check).
+                targetType:
+                    type: string
+                    description: |-
+                        Optional type of the target, used to match `Type:*` wildcard relations. When set, it is not
+                         checked against the target's stored type. When empty, the type comes from the stored tuples of the target.
             required:
                 - target
         authzv1.WhatCanTargetAccessResponse:
