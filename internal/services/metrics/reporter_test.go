@@ -12,6 +12,8 @@ import (
 
 	"github.com/descope/authzcache/internal/services/caches"
 	"github.com/descope/backend/common/pkg/common/utils"
+	"github.com/descope/go-sdk/descope/api"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -63,6 +65,30 @@ func TestReporterPostsMetrics(t *testing.T) {
 
 	require.NotNil(t, receivedBody.Sizes)
 	require.Equal(t, 2, receivedBody.Sizes.DirectEntries)
+}
+
+func TestReporterSendsSameClientUUIDOnEveryReport(t *testing.T) {
+	var received []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received = append(received, r.Header.Get("x-descope-sdk-uuid"))
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	r := NewReporter(NewCollector(), srv.URL, "key", 60, true, false)
+	// sizes alone are enough to trigger a post on each report
+	r.SetCacheStatsProvider(func() map[string]caches.Stats {
+		return map[string]caches.Stats{"proj1": {DirectEntries: 1}}
+	})
+	r.report(context.Background())
+	r.report(context.Background())
+
+	require.Len(t, received, 2)
+	// the backend drops values that are not valid UUIDs
+	require.NoError(t, uuid.Validate(received[0]))
+	assert.Equal(t, received[0], received[1])
+	// same ID the SDK sends when polling
+	assert.Equal(t, api.InstanceUUID(), received[0])
 }
 
 func TestReporterPostsSizesForIdleProject(t *testing.T) {
