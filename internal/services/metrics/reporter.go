@@ -12,6 +12,7 @@ import (
 	"github.com/descope/authzcache/internal/cctx"
 	"github.com/descope/authzcache/internal/config"
 	"github.com/descope/authzcache/internal/services/caches"
+	"github.com/descope/go-sdk/descope/api"
 )
 
 const (
@@ -227,6 +228,7 @@ func (r *Reporter) post(ctx context.Context, projectID string, payload metricsRe
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+projectID+":"+r.managementKey)
 	req.Header.Set(config.HeaderGitSha, config.GetGitSha())
+	req.Header.Set("x-descope-sdk-uuid", api.InstanceUUID())
 
 	resp, err := r.httpClient.Do(req)
 	if err != nil {
