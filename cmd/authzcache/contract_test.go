@@ -121,7 +121,7 @@ func respond(status int, body string) http.HandlerFunc {
 	}
 }
 
-// logBuffer collects the server's stdout, which the server writes while the test reads it
+// logBuffer collects the server's output, which the server writes while the test reads it
 type logBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -185,6 +185,7 @@ func startServer(t *testing.T, descope *fakeDescope, extraEnv ...string) *testSe
 	}
 	s.cmd = serverCommand(context.Background(), s.env)
 	s.cmd.Stdout = s.logs
+	s.cmd.Stderr = s.logs // panics and race reports
 	require.NoError(t, s.cmd.Start())
 	t.Cleanup(func() {
 		_ = s.cmd.Process.Kill()
@@ -200,7 +201,7 @@ func startServer(t *testing.T, descope *fakeDescope, extraEnv ...string) *testSe
 		}
 		_ = res.Body.Close()
 		return res.StatusCode == http.StatusOK
-	}, 15*time.Second, 50*time.Millisecond, "server did not start")
+	}, time.Minute, 50*time.Millisecond, "server did not start")
 	return s
 }
 
@@ -274,7 +275,8 @@ func TestContractAPI(t *testing.T) {
 			path:            checkPath,
 			request:         `{"tuples":[` + tuple + `],"context":{"ip":"10.0.0.1","level":3,"nested":{"ok":true}}}`,
 			descopeRequest:  `{"tuples":[` + tuple + `],"context":{"ip":"10.0.0.1","level":3,"nested":{"ok":true}},"listConditions":true}`,
-			descopeResponse: `{"tuples":[{"tuple":` + tuple + `,"allowed":true,"info":{"direct":true,"conditional":true,"missingContext":["region"],"conditionalErr":"bad ip"}}]}`,
+			descopeResponse: `{"tuples":[{"tuple":` + tuple + `,"allowed":true,"info":{"direct":true,"conditional":true,"missingContext":["region"],"conditionalErr":"bad ip","factUsed":true,"trueConditions":[1],"falseConditions":[2]}}]}`,
+			// the last three are for authzcache only, callers always get them empty
 			response: `{"schemaVersion":"","tuples":[{"allowed":true,"tuple":` + tuple + `,"info":{
 				"direct":true,"conditional":true,"missingContext":["region"],"conditionalErr":"bad ip",
 				"path":null,"error":null,"factUsed":false,"trueConditions":[],"falseConditions":[]}}]}`,
@@ -393,6 +395,12 @@ func TestContractErrors(t *testing.T) {
 			`{"errorCode":"E011001","errorDescription":"Request is malformed","errorMessage":"Request body must be valid json"}`)
 	})
 
+	t.Run("data after the JSON body", func(t *testing.T) {
+		res := s.post(t, checkPath, "Perrors", `{} trailing`)
+		assert.Equal(t, http.StatusBadRequest, res.status)
+		assert.Contains(t, res.body, `"errorCode":"E011001"`)
+	})
+
 	t.Run("wrong field type", func(t *testing.T) {
 		res := s.post(t, checkPath, "Perrors", `{"tuples":"not a list"}`)
 		assert.Equal(t, http.StatusBadRequest, res.status)
@@ -414,7 +422,7 @@ func TestContractErrors(t *testing.T) {
 	})
 
 	t.Run("recovers from a panic", func(t *testing.T) {
-		// a check result without its tuple makes the handler panic
+		// a check result without its tuple makes the handler panic. Once that is handled, this needs another way to panic.
 		descope.handle(checkPath, respond(http.StatusOK, `{"tuples":[{"allowed":true}]}`))
 		res := s.post(t, checkPath, "Ppanic", `{"tuples":[{"resource":"r1","resourceType":"doc","relation":"owner","target":"u1"}]}`)
 		assertError(t, res, http.StatusInternalServerError, `{"errorCode":"E010008","errorDescription":"Internal server error"}`)
@@ -658,6 +666,7 @@ func TestContractProjectID(t *testing.T) {
 	}{
 		{"project ID and key", map[string]string{"Authorization": "Bearer Pone:key"}, "Pone"},
 		{"project ID only", map[string]string{"Authorization": "Bearer Ptwo"}, "Ptwo"},
+		{"project ID with a dot", map[string]string{"Authorization": "Bearer P.one:key"}, "P.one"},
 		{"no authorization header", nil, "unknown"},
 		{"not a bearer token", map[string]string{"Authorization": "Basic Pbasic"}, "unknown"},
 		{"a header can't override the token", spoofed(map[string]string{"Authorization": "Bearer Pthree:key"}), "Pthree"},
