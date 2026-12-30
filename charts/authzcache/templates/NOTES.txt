@@ -1,0 +1,11 @@
+Set the FGA cache URL in your Descope SDK to:
+
+  http://{{ include "authzcache.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}
+
+The pod reports ready even if the management key is wrong. Run one FGA check through the
+cache to confirm the key works.
+{{- if not .Values.networkPolicy.allowedFrom }}
+
+WARNING: networkPolicy.allowedFrom is empty, so this chart does not limit who can connect.
+Treat network access to the cache as access to your FGA data, and set it before production.
+{{- end }}

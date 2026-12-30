@@ -1,0 +1,11 @@
+apiVersion: v2
+name: authzcache
+description: Descope FGA cache - serves Fine-Grained Authorization checks from inside your cluster
+type: application
+version: 0.1.0
+# The default image tag.
+appVersion: "1.4.0"
+kubeVersion: ">=1.25.0-0"
+home: https://docs.descope.com/authorization/fga-cache
+sources:
+  - https://github.com/descope/authzcache

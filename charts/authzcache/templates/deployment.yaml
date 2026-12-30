@@ -1,0 +1,118 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "authzcache.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels: {{- include "authzcache.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels: {{- include "authzcache.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- include "authzcache.labels" . | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Must stay above the drain delay plus twice the drain timeout below.
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: authzcache
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: DESCOPE_MANAGEMENT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "managementKey.existingSecret is required: the name of a Secret that holds a Descope management key" .Values.managementKey.existingSecret }}
+                  key: {{ .Values.managementKey.key }}
+            {{- with .Values.descopeBaseUrl }}
+            - name: DESCOPE_BASE_URL
+              value: {{ . | quote }}
+            {{- end }}
+            - name: HTTP_HOST
+              value: "0.0.0.0"
+            - name: CONTAINER_HTTP_PORT
+              value: "8189"
+            - name: GOMEMLIMIT
+              value: {{ .Values.goMemLimit | quote }}
+            # Without a drain delay the server closes at SIGTERM, before Kubernetes stops
+            # sending it requests.
+            - name: GRACEFUL_SHUTDOWN_DRAIN_DELAY
+              value: "5"
+            - name: GRACEFUL_SHUTDOWN_DRAIN_TIMEOUT
+              value: "25"
+            {{- if .Values.metrics.enabled }}
+            - name: AUTHZCACHE_METRICS_ENDPOINT_ENABLED
+              value: "TRUE"
+            - name: AUTHZCACHE_METRICS_ENDPOINT_PORT
+              value: {{ .Values.metrics.port | quote }}
+            {{- end }}
+            {{- range $name, $value := .Values.env }}
+            {{- /* An unquoted 2000000 would render as 2e+06, which the server cannot parse. */}}
+            {{- if not (kindIs "string" $value) }}
+            {{- fail (printf "env.%s must be a quoted string" $name) }}
+            {{- end }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8189
+            {{- if .Values.metrics.enabled }}
+            - name: metrics
+              containerPort: {{ .Values.metrics.port }}
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}
