@@ -79,6 +79,9 @@ spec:
             {{- if not (kindIs "string" $value) }}
             {{- fail (printf "env.%s must be a quoted string" $name) }}
             {{- end }}
+            {{- if has $name (list "DESCOPE_MANAGEMENT_KEY" "DESCOPE_BASE_URL" "HTTP_HOST" "HTTP_PORT" "GOMEMLIMIT" "GRACEFUL_SHUTDOWN_DRAIN_DELAY" "GRACEFUL_SHUTDOWN_DRAIN_TIMEOUT" "AUTHZCACHE_METRICS_ENDPOINT_ENABLED" "AUTHZCACHE_METRICS_ENDPOINT_PORT") }}
+            {{- fail (printf "env.%s is managed by the chart and cannot be set in env" $name) }}
+            {{- end }}
             - name: {{ $name }}
               value: {{ $value | quote }}
             {{- end }}

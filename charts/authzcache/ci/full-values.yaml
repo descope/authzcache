@@ -12,6 +12,10 @@ networkPolicy:
     - podSelector:
         matchLabels:
           app: my-api
+  metricsAllowedFrom:
+    - podSelector:
+        matchLabels:
+          app: prometheus
 podAnnotations:
   example.com/team: platform
 podLabels:

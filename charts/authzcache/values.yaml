@@ -34,6 +34,7 @@ goMemLimit: 1800MiB
 
 # Extra environment variables, see
 # https://docs.descope.com/authorization/fga-cache#configuration. Quote the values.
+# Variables that the chart sets itself are rejected.
 env: {}
   # AUTHZCACHE_PURGE_COOLDOWN_WINDOW_IN_MINUTES: "5"
   # AUTHZCACHE_LOOKUP_CACHE_TTL_IN_SECONDS: "60"
@@ -48,13 +49,15 @@ metrics:
   port: 9189
 
 # Treat network access to the cache as access to your FGA data. List the only workloads that
-# may connect, as NetworkPolicy `from` entries. Empty creates no policy. Include Prometheus
-# here if you enable metrics.
+# may connect, as NetworkPolicy `from` entries. Empty creates no policy.
 networkPolicy:
   allowedFrom: []
   # - podSelector:
   #     matchLabels:
   #       app: my-api
+  # Peers that may reach only the metrics port, such as Prometheus. Needs allowedFrom. If
+  # allowedFrom is set and this is empty, nothing can scrape the metrics.
+  metricsAllowedFrom: []
 
 podAnnotations: {}
 podLabels: {}

@@ -1,3 +1,6 @@
+{{- if and .Values.networkPolicy.metricsAllowedFrom (not .Values.networkPolicy.allowedFrom) }}
+{{- fail "networkPolicy.metricsAllowedFrom needs networkPolicy.allowedFrom: a policy with only metrics peers would block the API" }}
+{{- end }}
 {{- with .Values.networkPolicy.allowedFrom }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -13,7 +16,11 @@ spec:
     - from: {{- toYaml . | nindent 8 }}
       ports:
         - port: http
-        {{- if $.Values.metrics.enabled }}
+    {{- if $.Values.metrics.enabled }}
+    {{- with $.Values.networkPolicy.metricsAllowedFrom }}
+    - from: {{- toYaml . | nindent 8 }}
+      ports:
         - port: metrics
-        {{- end }}
+    {{- end }}
+    {{- end }}
 {{- end }}

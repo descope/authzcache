@@ -28,7 +28,8 @@ Kubernetes cluster.
 
 - **Limit who can connect.** Treat network access to the cache as access to your FGA data.
   Set `networkPolicy.allowedFrom` to the workloads that need it, and do not put the cache
-  behind an Ingress or a load balancer. The policy works only if your
+  behind an Ingress or a load balancer. Put Prometheus in `networkPolicy.metricsAllowedFrom`,
+  which opens only the metrics port. The policy works only if your
   cluster enforces NetworkPolicy (on GKE: Dataplane V2 or network policy enforcement).
 - **Choose the replica count.** Each replica has its own cache. With more than one, a
   permission revoked through one replica can still be allowed by another until its next poll
