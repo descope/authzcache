@@ -2,16 +2,15 @@ package metrics
 
 import (
 	"context"
-	"errors"
 	"net"
 	"net/http"
 	"strconv"
 	"sync"
 	"time"
 
+	"github.com/descope/authzcache/internal/cctx"
 	"github.com/descope/authzcache/internal/config"
 	"github.com/descope/authzcache/internal/services/caches"
-	cctx "github.com/descope/backend/common/pkg/common/context"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
@@ -74,25 +73,14 @@ func newPrometheusHandler(collector *Collector, cacheStats func() map[string]cac
 	return promhttp.HandlerFor(reg, promhttp.HandlerOpts{})
 }
 
-// ServePrometheus serves GET /metrics on its own port until ctx ends.
+// ServePrometheus serves GET /metrics on its own port until the process exits, so it can be scraped during a graceful shutdown.
 func ServePrometheus(ctx context.Context, port int, collector *Collector, cacheStats func() map[string]caches.Stats) {
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", newPrometheusHandler(collector, cacheStats))
 	srv := &http.Server{Addr: net.JoinHostPort(config.GetHTTPHost(), strconv.Itoa(port)), Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	cctx.ShutdownHandler(ctx).AddPreShutdownStep(func(ctx context.Context) error {
-		if timeout := time.Duration(config.GetGracefulShutdownDrainTimeoutInSeconds()) * time.Second; timeout > 0 {
-			var cancel context.CancelFunc
-			ctx, cancel = context.WithTimeout(ctx, timeout)
-			defer cancel()
-		}
-		if err := srv.Shutdown(ctx); err != nil {
-			_ = srv.Close() // notest
-		}
-		return nil
-	})
 	cctx.Go(ctx, func(ctx context.Context) {
 		cctx.Logger(ctx).Info().Int("port", port).Msg("Serving Prometheus metrics")
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := srv.ListenAndServe(); err != nil {
 			cctx.Logger(ctx).Error().Err(err).Int("port", port).Msg("Prometheus metrics endpoint stopped") // notest
 		}
 	})

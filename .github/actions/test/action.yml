@@ -11,15 +11,6 @@ runs:
     - name: Setup
       uses: ./.github/actions/setup
       id: setup
-    - name: Start services
-      shell: bash
-      run: |
-        if [ "$DATABASE_PASSWORD" == "" ]; then
-          echo "no need to start services"
-        else
-          make dev-env
-        fi
-
     - name: Run tests
       run: |
         docker ps -a

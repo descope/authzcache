@@ -1,4 +1,3 @@
 {
-  "github.com/descope/backend": "ignore",
   "github.com/rogpeppe/go-internal": "BSD-3"
 }

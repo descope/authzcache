@@ -3,10 +3,10 @@ package controllers
 import (
 	"context"
 
+	"github.com/descope/authzcache/internal/cctx"
 	"github.com/descope/authzcache/internal/services"
 	se "github.com/descope/authzcache/pkg/authzcache/errors"
 	authczv1 "github.com/descope/authzcache/pkg/authzcache/proto/v1"
-	cctx "github.com/descope/backend/common/pkg/common/context"
 	"github.com/descope/go-sdk/descope"
 )
 

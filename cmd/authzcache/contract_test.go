@@ -666,7 +666,7 @@ func TestContractProjectID(t *testing.T) {
 	}{
 		{"project ID and key", map[string]string{"Authorization": "Bearer Pone:key"}, "Pone"},
 		{"project ID only", map[string]string{"Authorization": "Bearer Ptwo"}, "Ptwo"},
-		{"project ID with a dot", map[string]string{"Authorization": "Bearer P.one:key"}, "P.one"},
+		{"malformed project ID", map[string]string{"Authorization": "Bearer P.one:key"}, "unknown"},
 		{"no authorization header", nil, "unknown"},
 		{"not a bearer token", map[string]string{"Authorization": "Basic Pbasic"}, "unknown"},
 		{"a header can't override the token", spoofed(map[string]string{"Authorization": "Bearer Pthree:key"}), "Pthree"},

@@ -28,7 +28,9 @@ docker run -d \
 ### Optional Environment Variables
 
 - `DESCOPE_BASE_URL` - Custom Descope base URL (default: production Descope service)
-- `CONTAINER_HTTP_PORT` - HTTP gateway port (default: 8189)
+- `HTTP_PORT` - HTTP port (default: 8189)
+- `HTTP_HOST` - Address to listen on (default: `127.0.0.1`, reachable only from the same host). authzcache does not check the caller's key, so open it only inside your cluster.
+- `LOG_LEVEL` - Minimum log level: 0 debug, 1 info, 2 warn, 3 error (default: 0)
 - `AUTHZCACHE_SDK_DEBUG_LOG` - Enable debug logging of the internally used Descope SDK (TRUE/FALSE, default: FALSE)
 - `AUTHZCACHE_DIRECT_RELATION_CACHE_SIZE_PER_PROJECT` - Direct relation cache size per project (default: 1,000,000)
 - `AUTHZCACHE_INDIRECT_RELATION_CACHE_SIZE_PER_PROJECT` - Indirect relation cache size per project (default: 1,000,000)

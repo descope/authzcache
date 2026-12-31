@@ -9,9 +9,6 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
 
-env:
-  DATABASE_PASSWORD: passwordless
-
 jobs:
   semantic-pr:
     name: Validate PR Title
@@ -84,7 +81,6 @@ jobs:
       - name: Test
         uses: ./.github/actions/test
         env:
-          DATABASE_PASSWORD: ${{ env.DATABASE_PASSWORD }}
           RELEASE_APP_ID: ${{ secrets.RELEASE_APP_ID }}
           RELEASE_APP_PEM: ${{ secrets.RELEASE_APP_PEM }}
         with:

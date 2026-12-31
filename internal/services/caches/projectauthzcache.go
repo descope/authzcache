@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/descope/authzcache/internal/cctx"
 	"github.com/descope/authzcache/internal/config"
 	edgecel "github.com/descope/authzcache/internal/services/cel"
-	cctx "github.com/descope/backend/common/pkg/common/context"
 	"github.com/descope/go-sdk/descope"
 	lru "github.com/hashicorp/golang-lru/v2"
 )
