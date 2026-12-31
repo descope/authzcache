@@ -12,7 +12,6 @@ import (
 
 	"github.com/descope/authzcache/internal/config"
 	se "github.com/descope/authzcache/pkg/authzcache/errors"
-	cconfig "github.com/descope/backend/common/pkg/common/config"
 	"github.com/descope/go-sdk/descope"
 	"github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"github.com/stretchr/testify/assert"
@@ -26,11 +25,11 @@ func TestGetGatewayWriteTimeoutInSeconds(t *testing.T) {
 		assert.Equal(t, 40, config.GetGatewayWriteTimeoutInSeconds())
 	})
 	t.Run("raw HTTP_GATEWAY_WRITE_TIMEOUT applies when authzcache var unset", func(t *testing.T) {
-		t.Setenv(cconfig.ConfigKeyHTTPWriteTimeout, "15")
+		t.Setenv(config.ConfigKeyHTTPWriteTimeout, "15")
 		assert.Equal(t, 15, config.GetGatewayWriteTimeoutInSeconds())
 	})
 	t.Run("authzcache var wins over raw", func(t *testing.T) {
-		t.Setenv(cconfig.ConfigKeyHTTPWriteTimeout, "15")
+		t.Setenv(config.ConfigKeyHTTPWriteTimeout, "15")
 		t.Setenv(config.ConfigKeyGatewayWriteTimeoutInSeconds, "40")
 		assert.Equal(t, 40, config.GetGatewayWriteTimeoutInSeconds())
 	})
@@ -92,14 +91,15 @@ func TestServeStartsWithHTTPSProxy(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = proxy.Close() })
 
+	httpPort := freePort(t)
 	// net/http reads the proxy env once per process, so the server needs its own process
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestServeStartsWithHTTPSProxy$") // #nosec G204 G702 -- test binary
 	cmd.Env = append(os.Environ(),
 		childEnv+"=1",
 		"HTTPS_PROXY=http://"+proxy.Addr().String(),
 		"NO_PROXY=localhost,127.0.0.1", // the usual exclusions, they don't cover the gateway's host-less address
-		cconfig.ConfigKeyPort+"=18190",
-		cconfig.ConfigKeyHTTPPort+"=18189",
+		"GRPC_PORT="+freePort(t),
+		"HTTP_PORT="+httpPort,
 		config.ConfigKeyMetricsReportEnabled+"=FALSE",
 	)
 	require.NoError(t, cmd.Start())
@@ -110,7 +110,7 @@ func TestServeStartsWithHTTPSProxy(t *testing.T) {
 
 	client := &http.Client{Timeout: time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
 	require.Eventually(t, func() bool {
-		res, err := client.Get("http://127.0.0.1:18189/livez")
+		res, err := client.Get("http://127.0.0.1:" + httpPort + "/livez")
 		if err != nil {
 			return false
 		}

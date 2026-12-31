@@ -174,3 +174,32 @@ func TestGetPurgeCooldownWindowInMinutes(t *testing.T) {
 		})
 	}
 }
+
+func TestEnvValues(t *testing.T) {
+	for name, tc := range map[string]struct {
+		env           string
+		expectedInt   int
+		expectedBool  bool
+		expectedValue string
+	}{
+		"not set": {"", 5, true, "default"},
+		"int":     {"7", 7, true, "7"},
+		"bool":    {"FALSE", 5, false, "FALSE"},
+		"zero":    {"0", 0, false, "0"}, // an explicit zero is not a missing value
+		"invalid": {"abc", 5, true, "abc"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("TEST_CONFIG_VALUE", tc.env)
+			require.Equal(t, tc.expectedInt, getInt("TEST_CONFIG_VALUE", 5))
+			require.Equal(t, tc.expectedBool, getBool("TEST_CONFIG_VALUE", true))
+			require.Equal(t, tc.expectedValue, getString("TEST_CONFIG_VALUE", "default"))
+		})
+	}
+}
+
+func TestGetHTTPHost(t *testing.T) {
+	t.Setenv(ConfigKeyHTTPHost, "")
+	require.Equal(t, "127.0.0.1", GetHTTPHost()) // callers aren't authenticated, so it must not be open by default
+	t.Setenv(ConfigKeyHTTPHost, "0.0.0.0")
+	require.Equal(t, "0.0.0.0", GetHTTPHost())
+}
