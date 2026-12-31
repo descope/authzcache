@@ -28,7 +28,7 @@ docker run -d \
 ### Optional Environment Variables
 
 - `DESCOPE_BASE_URL` - Custom Descope base URL (default: production Descope service)
-- `CONTAINER_HTTP_PORT` - HTTP gateway port (default: 8189)
+- `HTTP_PORT` - HTTP gateway port (default: 8189)
 - `AUTHZCACHE_SDK_DEBUG_LOG` - Enable debug logging of the internally used Descope SDK (TRUE/FALSE, default: FALSE)
 - `AUTHZCACHE_DIRECT_RELATION_CACHE_SIZE_PER_PROJECT` - Direct relation cache size per project (default: 1,000,000)
 - `AUTHZCACHE_INDIRECT_RELATION_CACHE_SIZE_PER_PROJECT` - Indirect relation cache size per project (default: 1,000,000)

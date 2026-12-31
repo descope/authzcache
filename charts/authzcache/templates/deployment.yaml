@@ -58,7 +58,7 @@ spec:
             {{- end }}
             - name: HTTP_HOST
               value: "0.0.0.0"
-            - name: CONTAINER_HTTP_PORT
+            - name: HTTP_PORT
               value: "8189"
             - name: GOMEMLIMIT
               value: {{ .Values.goMemLimit | quote }}
