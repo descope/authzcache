@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.1](https://github.com/descope/authzcache/compare/v1.4.0...v1.4.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** update module google.golang.org/grpc to v1.85.1 ([#1088](https://github.com/descope/authzcache/issues/1088)) ([970698d](https://github.com/descope/authzcache/commit/970698dacd286a21e08b80887f5d7ac238e2f1be))
+* **deps:** update module google.golang.org/grpc to v1.86.0 ([#1092](https://github.com/descope/authzcache/issues/1092)) ([2ba498e](https://github.com/descope/authzcache/commit/2ba498eb122da90f88121260e8302069e4cf8461))
+
 ## [1.4.0](https://github.com/descope/authzcache/compare/v1.3.1...v1.4.0) (2026-12-23)
 
 
