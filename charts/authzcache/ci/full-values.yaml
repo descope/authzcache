@@ -1,0 +1,22 @@
+# Turns on every optional part of the chart, for lint and render checks.
+managementKey:
+  existingSecret: descope-management-key
+descopeBaseUrl: https://api.descope.com
+replicaCount: 2
+metrics:
+  enabled: true
+env:
+  AUTHZCACHE_PURGE_COOLDOWN_WINDOW_IN_MINUTES: "5"
+networkPolicy:
+  allowedFrom:
+    - podSelector:
+        matchLabels:
+          app: my-api
+  metricsAllowedFrom:
+    - podSelector:
+        matchLabels:
+          app: prometheus
+podAnnotations:
+  example.com/team: platform
+podLabels:
+  team: platform

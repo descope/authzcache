@@ -1,0 +1,66 @@
+# Required: an existing Secret in the release namespace that holds a Descope management key
+# with FGA read/write permissions. The chart never takes the key itself as a value.
+managementKey:
+  existingSecret: ""
+  key: management-key
+
+# Descope API base URL. Empty uses the default production URL. Set it if your project is in
+# another region or uses a custom domain.
+descopeBaseUrl: ""
+
+# Each replica has its own in-memory cache. A write sent through the cache updates only the
+# replica that handled it; the others catch up on their next poll (15 seconds by default).
+# With more than one replica, a revoked permission can still be allowed for that long.
+replicaCount: 1
+
+image:
+  repository: descope/authzcache
+  # Defaults to the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# Sized for one project with full caches at the default sizes (1M direct + 1M indirect
+# relations), about 1.2 GiB. Cache sizes are per project: with more projects, raise the
+# memory or lower the AUTHZCACHE_*_CACHE_SIZE_PER_PROJECT settings in `env`.
+resources:
+  requests:
+    cpu: 100m
+    memory: 1Gi
+  limits:
+    memory: 2Gi
+# Go's soft memory limit. Keep it at about 90% of resources.limits.memory.
+goMemLimit: 1800MiB
+
+# Extra environment variables, see
+# https://docs.descope.com/authorization/fga-cache#configuration. Quote the values.
+# Variables that the chart sets itself are rejected.
+env: {}
+  # AUTHZCACHE_PURGE_COOLDOWN_WINDOW_IN_MINUTES: "5"
+  # AUTHZCACHE_LOOKUP_CACHE_TTL_IN_SECONDS: "60"
+
+service:
+  port: 8189
+  annotations: {}
+
+# Prometheus metrics at GET /metrics. The endpoint has no authentication.
+metrics:
+  enabled: false
+  port: 9189
+
+# Treat network access to the cache as access to your FGA data. List the only workloads that
+# may connect, as NetworkPolicy `from` entries. Empty creates no policy.
+networkPolicy:
+  allowedFrom: []
+  # - podSelector:
+  #     matchLabels:
+  #       app: my-api
+  # Peers that may reach only the metrics port, such as Prometheus. Needs allowedFrom. If
+  # allowedFrom is set and this is empty, nothing can scrape the metrics.
+  metricsAllowedFrom: []
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
