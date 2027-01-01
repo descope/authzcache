@@ -573,6 +573,7 @@ func injectAuthzMocksWithCollector(t *testing.T) (AuthzCache, *mocksmgmt.MockMan
 		return mockSDK, nil
 	}
 	mc := &mockCache{}
+	mc.GetSchemaFunc = func() *descope.FGASchema { return &descope.FGASchema{} } // loaded, no wildcard
 	mc.StartRemoteChangesPollingFunc = func(_ context.Context) {
 		mc.pollingStarted = true
 	}
@@ -869,5 +870,87 @@ func BenchmarkCheck(b *testing.B) {
 				}
 			})
 		})
+	}
+}
+
+// wildcardFGA mimics Descope for a subject whose only access is through a `Type:*` relation.
+type wildcardFGA struct {
+	*mocksmgmt.MockFGA
+	dsl     string
+	loadErr error
+	loads   int
+}
+
+func (f *wildcardFGA) LoadSchema(_ context.Context) (*descope.FGASchema, error) {
+	f.loads++
+	return &descope.FGASchema{Schema: f.dsl}, f.loadErr
+}
+
+// CheckWithContext denies target type "*", as Descope does for a wildcard relation.
+func (f *wildcardFGA) CheckWithContext(_ context.Context, relations []*descope.FGARelation, _ map[string]any) ([]*descope.FGACheck, error) {
+	checks := make([]*descope.FGACheck, len(relations))
+	for i, r := range relations {
+		checks[i] = &descope.FGACheck{Allowed: r.TargetType != "*", Relation: r, Info: &descope.FGACheckInfo{}}
+	}
+	return checks, nil
+}
+
+type wildcardSDK struct {
+	*mocksmgmt.MockManagement
+	fga *wildcardFGA
+}
+
+func (s *wildcardSDK) FGA() sdk.FGA { return s.fga }
+
+func TestLookups_WildcardSchemaIsNotServedFromLookupCache(t *testing.T) {
+	const schema = "model AuthZ 1.0\ntype User\ntype Everyone\n  relation human: %s\ntype Doc\n  relation audience: Everyone\n  relation viewer: User\n  permission view: viewer & audience.human\n"
+	relations := []*descope.AuthzRelation{{Resource: "doc1", RelationDefinition: "view", Namespace: "Doc", Target: "dana"}}
+	lookups := map[string]func(ac AuthzCache) (int, error){
+		"WhoCanAccess": func(ac AuthzCache) (int, error) {
+			targets, err := ac.WhoCanAccess(t.Context(), "doc1", "view", "Doc", nil)
+			return len(targets), err
+		},
+		"WhatCanTargetAccess": func(ac AuthzCache) (int, error) {
+			res, err := ac.WhatCanTargetAccess(t.Context(), "dana", nil)
+			return len(res), err
+		},
+	}
+	tests := map[string]struct {
+		humanType      string
+		loadErr        error
+		repeatedResult int // results of a lookup that is already cached
+	}{
+		"wildcard": {humanType: "User:*", repeatedResult: 1},
+		// the DSL grammar ignores whitespace between tokens
+		"wildcard with spaces": {humanType: "User : *", repeatedResult: 1},
+		// 0 shows that the cached candidate went through the "*" re-check
+		"no wildcard":         {humanType: "User", repeatedResult: 0},
+		"schema load failure": {humanType: "User:*", loadErr: context.DeadlineExceeded, repeatedResult: 1},
+	}
+	for lookupName, lookup := range lookups {
+		for name, tc := range tests {
+			t.Run(lookupName+"/"+name, func(t *testing.T) {
+				fga := &wildcardFGA{MockFGA: &mocksmgmt.MockFGA{}, dsl: fmt.Sprintf(schema, tc.humanType), loadErr: tc.loadErr}
+				remote := &wildcardSDK{fga: fga, MockManagement: &mocksmgmt.MockManagement{MockAuthz: &mocksmgmt.MockAuthz{
+					WhoCanAccessResponse:        []string{"dana"},
+					WhatCanTargetAccessResponse: relations,
+				}}}
+				ac, err := New(t.Context(), caches.NewProjectAuthzCache, func(_ string, _ logger.LoggerInterface) (sdk.Management, error) { return remote, nil }, nil)
+				require.NoError(t, err)
+
+				first, err := lookup(ac)
+				require.NoError(t, err)
+				require.Equal(t, 1, first)
+				require.Zero(t, fga.loads, "an uncached lookup must not load the schema")
+				for range 2 {
+					repeated, err := lookup(ac)
+					require.NoError(t, err)
+					require.Equal(t, tc.repeatedResult, repeated)
+				}
+				if tc.loadErr == nil {
+					require.Equal(t, 1, fga.loads, "the schema is loaded once and reused")
+				}
+			})
+		}
 	}
 }
