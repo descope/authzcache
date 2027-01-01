@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/descope/authzcache/internal/config"
 	"github.com/descope/authzcache/internal/services/caches"
-	cconfig "github.com/descope/backend/common/pkg/common/config"
 	cctx "github.com/descope/backend/common/pkg/common/context"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -78,9 +78,9 @@ func newPrometheusHandler(collector *Collector, cacheStats func() map[string]cac
 func ServePrometheus(ctx context.Context, port int, collector *Collector, cacheStats func() map[string]caches.Stats) {
 	mux := http.NewServeMux()
 	mux.Handle("/metrics", newPrometheusHandler(collector, cacheStats))
-	srv := &http.Server{Addr: net.JoinHostPort(cconfig.GetHTTPHost(), strconv.Itoa(port)), Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: net.JoinHostPort(config.GetHTTPHost(), strconv.Itoa(port)), Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	cctx.ShutdownHandler(ctx).AddPreShutdownStep(func(ctx context.Context) error {
-		if timeout := time.Duration(cconfig.GetGracefulShutdownDrainTimeout()) * time.Second; timeout > 0 {
+		if timeout := time.Duration(config.GetGracefulShutdownDrainTimeoutInSeconds()) * time.Second; timeout > 0 {
 			var cancel context.CancelFunc
 			ctx, cancel = context.WithTimeout(ctx, timeout)
 			defer cancel()

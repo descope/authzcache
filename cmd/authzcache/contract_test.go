@@ -240,7 +240,7 @@ func (s *testServer) findLog(t *testing.T, fields map[string]any) map[string]any
 	lines:
 		for line := range strings.Lines(s.logs.String()) {
 			var entry map[string]any
-			if json.Unmarshal([]byte(line), &entry) != nil { //nolint:forbidigo // no backend helpers here
+			if json.Unmarshal([]byte(line), &entry) != nil {
 				continue
 			}
 			for k, v := range fields {
@@ -395,10 +395,10 @@ func TestContractErrors(t *testing.T) {
 			`{"errorCode":"E011001","errorDescription":"Request is malformed","errorMessage":"Request body must be valid json"}`)
 	})
 
-	t.Run("ignores data after the JSON body", func(t *testing.T) {
+	t.Run("data after the JSON body", func(t *testing.T) {
 		res := s.post(t, checkPath, "Perrors", `{} trailing`)
-		assert.Equal(t, http.StatusOK, res.status)
-		assert.JSONEq(t, `{"tuples":[],"schemaVersion":""}`, res.body)
+		assert.Equal(t, http.StatusBadRequest, res.status)
+		assert.Contains(t, res.body, `"errorCode":"E011001"`)
 	})
 
 	t.Run("wrong field type", func(t *testing.T) {
@@ -461,7 +461,7 @@ func TestContractValidation(t *testing.T) {
 		if value == "" {
 			delete(fields, field)
 		}
-		b, err := json.Marshal(map[string]any{"tuples": []any{fields}}) //nolint:forbidigo // no backend helpers here
+		b, err := json.Marshal(map[string]any{"tuples": []any{fields}})
 		require.NoError(t, err)
 		return string(b)
 	}

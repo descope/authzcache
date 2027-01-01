@@ -20,6 +20,11 @@ const RetryAfterHeader = "Retry-After"
 
 var Builder = ce.NewErrorTypeBuilder(errorServiceID)
 
+var (
+	UnknownProject      = Builder.NewExportedBadRequestErrorType("2005", "Unknown project id")
+	CELConditionCompile = Builder.NewExportedBadRequestErrorType("2016", "CEL condition expression is invalid")
+)
+
 func ServiceErrorFromSdkError(ctx context.Context, err error) ce.ServiceError {
 	if de, ok := err.(*descope.Error); ok && len(de.Code) >= 4 {
 		code := de.Code[len(de.Code)-4:]
